@@ -183,21 +183,18 @@ const EK_KRISHNA = [
 // paksha: 'S' = Shukla (waxing), 'K' = Krishna (waning). month: Purnimanta month index.
 export const FAST_DEFS = [
   { id: 'ekadashi', name: 'Ekadashi', category: 'Ekadashi', tithis: [11, 26] },
-  { id: 'pradosh', name: 'Pradosh Vrat', category: 'Shiva', tithis: [13, 28] },
-  { id: 'sankashti', name: 'Sankashti Chaturthi', category: 'Ganesha', tithis: [19], paksha: 'K' },
-  { id: 'purnima', name: 'Purnima Vrat', category: 'Monthly', tithis: [15] },
-  { id: 'amavasya', name: 'Amavasya Vrat', category: 'Monthly', tithis: [30] },
   { id: 'shivaratri', name: 'Maha Shivaratri', category: 'Festival', tithis: [29], month: 11, paksha: 'K' },
-  { id: 'janmashtami', name: 'Krishna Janmashtami', category: 'Festival', tithis: [23], month: 5, paksha: 'K' },
-  { id: 'karva-chauth', name: 'Karva Chauth', category: 'Festival', tithis: [19], month: 7, paksha: 'K' },
+  { id: 'holi', name: 'Holi', category: 'Festival', tithis: [15], month: 11, paksha: 'S' },
   { id: 'ram-navami', name: 'Ram Navami', category: 'Festival', tithis: [9], month: 0, paksha: 'S' },
-  { id: 'navaratri-chaitra', name: 'Chaitra Navaratri (begins)', category: 'Festival', tithis: [1], month: 0, paksha: 'S' },
-  { id: 'navaratri-sharad', name: 'Sharad Navaratri (begins)', category: 'Festival', tithis: [1], month: 6, paksha: 'S' },
-  { id: 'narasimha', name: 'Narasimha Chaturdashi', category: 'ISKCON', tithis: [14], month: 1, paksha: 'S' },
-  { id: 'guru-purnima', name: 'Guru Purnima (Vyasa Puja)', category: 'ISKCON', tithis: [15], month: 3, paksha: 'S' },
-  { id: 'gaura-purnima', name: 'Gaura Purnima', category: 'ISKCON', tithis: [15], month: 11, paksha: 'S' },
-  { id: 'radhashtami', name: 'Radhashtami', category: 'ISKCON', tithis: [8], month: 5, paksha: 'S' },
-  { id: 'nityananda', name: 'Nityananda Trayodashi', category: 'ISKCON', tithis: [28], month: 10, paksha: 'K' },
+  { id: 'hanuman-jayanti', name: 'Hanuman Jayanti', category: 'Festival', tithis: [15], month: 0, paksha: 'S' },
+  { id: 'navaratri-chaitra', name: 'Chaitra Navaratri begins', category: 'Festival', tithis: [1], month: 0, paksha: 'S' },
+  { id: 'raksha-bandhan', name: 'Raksha Bandhan', category: 'Festival', tithis: [15], month: 4, paksha: 'S' },
+  { id: 'janmashtami', name: 'Krishna Janmashtami', category: 'Festival', tithis: [23], month: 5, paksha: 'K' },
+  { id: 'ganesh-chaturthi', name: 'Ganesh Chaturthi', category: 'Festival', tithis: [4], month: 5, paksha: 'S' },
+  { id: 'navaratri-sharad', name: 'Sharad Navaratri begins', category: 'Festival', tithis: [1], month: 6, paksha: 'S' },
+  { id: 'dussehra', name: 'Dussehra', category: 'Festival', tithis: [10], month: 6, paksha: 'S' },
+  { id: 'karva-chauth', name: 'Karva Chauth', category: 'Festival', tithis: [19], month: 7, paksha: 'K' },
+  { id: 'diwali', name: 'Diwali', category: 'Festival', tithis: [30], month: 7, paksha: 'K' },
 ];
 
 // Fasting levels, from strictest to lightest. Points feed the progress score.
@@ -273,13 +270,16 @@ export function getOccurrences(loc, startDate, days) {
       if (adhik && def.id !== 'ekadashi') continue;
 
       let name = def.name;
+      let loreKey = def.id;
       if (def.id === 'ekadashi') {
         if (adhik) {
           // Adhik-month Ekadashis have no standard proper name; label them clearly.
           name = `Adhik ${MONTHS[baseMonth]} ${paksha === 'S' ? 'Shukla' : 'Krishna'} Ekadashi`;
+          loreKey = 'adhik';
         } else {
           const base = paksha === 'S' ? EK_SHUKLA[displayMonth] : EK_KRISHNA[displayMonth];
           name = `${base} Ekadashi`;
+          loreKey = base;
         }
       }
 
@@ -301,6 +301,7 @@ export function getOccurrences(loc, startDate, days) {
         paranaFrom: paranaSunrise,
         paranaBy: def.id === 'ekadashi' && nextIv ? nextIv.end : null, // end of Dwadashi
         isEkadashi: def.id === 'ekadashi',
+        loreKey,
       });
     }
   }

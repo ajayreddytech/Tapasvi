@@ -1,0 +1,177 @@
+"use client";
+
+import { AnimatePresence, motion } from "framer-motion";
+import { useEffect, useState } from "react";
+import { useStore } from "@/lib/store";
+import { formatDay } from "@/lib/astro";
+import { LORE } from "@/lib/lore";
+import type { Lore } from "@/lib/types";
+
+const lore = LORE as unknown as Record<string, Lore>;
+
+const clock = (ms: number | null | undefined, tz: string) =>
+  ms == null || Number.isNaN(ms)
+    ? "—"
+    : new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }).format(new Date(ms));
+
+function countdownText(fastFrom: number, date: string, today: string, now: number) {
+  const ms = fastFrom - now;
+  if (ms <= 0) return date === today ? "Today" : "Observed";
+  const mins = Math.floor(ms / 60000);
+  const d = Math.floor(mins / 1440);
+  const h = Math.floor((mins % 1440) / 60);
+  const m = mins % 60;
+  const when = d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
+  return date === today ? `Begins in ${when}` : `In ${when}`;
+}
+
+const fade = (i: number) => ({
+  initial: { opacity: 0, y: 14 },
+  animate: { opacity: 1, y: 0 },
+  transition: { delay: 0.08 * i, duration: 0.5, ease: [0.2, 0.8, 0.2, 1] as const },
+});
+
+export default function FastCard() {
+  const { next, today, location, level, levels, setLevelId, logs, logFast, user } = useStore();
+  const [now, setNow] = useState(() => Date.now());
+  const [busy, setBusy] = useState<"fasted" | "not_fasted" | null>(null);
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(id);
+  }, []);
+
+  if (!next) {
+    return <p className="glass p-6 text-center text-muted">No fast found in the coming year.</p>;
+  }
+
+  const isEk = next.isEkadashi;
+  const text = lore[next.loreKey] ?? lore[next.typeId];
+  const logged = logs.find((l) => l.fastId === next.id && user);
+
+  const act = async (status: "fasted" | "not_fasted") => {
+    setBusy(status);
+    await logFast(status);
+    setBusy(null);
+  };
+
+  return (
+    <motion.article
+      initial={{ opacity: 0, y: 28, scale: 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ duration: 0.7, ease: [0.2, 0.8, 0.2, 1] }}
+      className={`glass relative overflow-hidden p-6 sm:p-8 ${isEk ? "glow-gold" : "glow-rose"}`}
+    >
+      <div className={`pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full blur-3xl ${isEk ? "bg-gold/20" : "bg-rose/25"}`} />
+
+      <div className="relative flex items-center justify-between gap-3">
+        <span className="kicker">{isEk ? "Next Ekadashi" : "Next festival"}</span>
+        <span className="chip-soft">
+          <span className="live-dot" />
+          <span>{countdownText(next.fastFrom, next.date, today, now)}</span>
+        </span>
+      </div>
+
+      <motion.h2 {...fade(0)} className="relative mt-4 font-display text-3xl font-semibold leading-tight text-gradient sm:text-4xl">
+        {next.name}
+      </motion.h2>
+      <motion.p {...fade(1)} className="relative mt-2 text-sm text-muted">
+        {formatDay(next.date)}
+        {next.adhik ? " · Adhik month" : ""}
+      </motion.p>
+
+      <motion.div {...fade(2)} className="relative mt-6 grid gap-3 sm:grid-cols-2">
+        <div className="tile">
+          <span>Fast from sunrise</span>
+          <b>{clock(next.fastFrom, location.tz)}</b>
+        </div>
+        {isEk && (
+          <div className="tile">
+            <span>Break fast (parana)</span>
+            <b>
+              After {clock(next.paranaFrom, location.tz)}
+              <br />
+              before {clock(next.paranaBy, location.tz)}
+            </b>
+          </div>
+        )}
+      </motion.div>
+
+      {text && (
+        <motion.div {...fade(3)} className="relative mt-6 space-y-3 rounded-2xl border border-line bg-white/[0.03] p-4">
+          <p className="text-[15px] leading-relaxed text-ink/90">{text.story}</p>
+          <p className="text-[15px] leading-relaxed text-ink">
+            <span className="mr-2 font-semibold text-gold">Phala</span>
+            {text.phala}
+          </p>
+        </motion.div>
+      )}
+
+      <motion.div {...fade(4)} className="relative mt-7">
+        <p className="mb-2 text-xs font-medium uppercase tracking-[0.18em] text-muted">Level of fasting</p>
+        <div role="radiogroup" aria-label="Level of fasting" className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+          {levels.map((l) => {
+            const on = l.id === level.id;
+            return (
+              <button
+                key={l.id}
+                role="radio"
+                aria-checked={on}
+                onClick={() => setLevelId(l.id)}
+                className={`relative shrink-0 rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+                  on ? "text-night" : "text-muted hover:text-ink"
+                }`}
+              >
+                {on && (
+                  <motion.span
+                    layoutId="level-pill"
+                    className="absolute inset-0 rounded-full bg-gradient-to-r from-gold to-saffron"
+                    transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                  />
+                )}
+                <span className="relative">{l.name}</span>
+              </button>
+            );
+          })}
+        </div>
+        <AnimatePresence mode="wait">
+          <motion.p
+            key={level.id}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.2 }}
+            className="mt-3 min-h-[2.5rem] text-sm text-muted"
+          >
+            {level.desc} <span className="text-gold">+{level.points} pts</span>
+          </motion.p>
+        </AnimatePresence>
+      </motion.div>
+
+      <motion.div {...fade(5)} className="relative mt-4 grid gap-3 sm:grid-cols-2">
+        <motion.button whileTap={{ scale: 0.96 }} disabled={!!busy} onClick={() => act("fasted")} className="btn-primary">
+          {busy === "fasted" ? "Saving…" : "I fasted"}
+        </motion.button>
+        <motion.button whileTap={{ scale: 0.96 }} disabled={!!busy} onClick={() => act("not_fasted")} className="btn-ghost">
+          {busy === "not_fasted" ? "Saving…" : "I did not fast"}
+        </motion.button>
+      </motion.div>
+
+      <AnimatePresence>
+        {logged && (
+          <motion.p
+            key={logged.status}
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0 }}
+            className={`relative mt-4 text-center text-sm ${logged.status === "fasted" ? "text-ok" : "text-muted"}`}
+          >
+            {logged.status === "fasted"
+              ? `✓ You fasted · ${logged.levelName} · +${logged.points} pts`
+              : "Recorded as not fasted this time"}
+          </motion.p>
+        )}
+      </AnimatePresence>
+    </motion.article>
+  );
+}
