@@ -2,71 +2,120 @@
 
 **Track your vrats. Honour your practice.**
 
-Tapasvi is a fasting tracker for Ekadashi, festival and custom fasts. It shows the exact day and
-local timings for your city, lets you log each fast at the level you kept, and tracks your progress
-over time.
+Tapasvi shows your next Ekadashi or major festival, with exact timings for where you are. It is a
+dark, installable Progressive Web App: add it to your phone's home screen and it opens full screen,
+like a native app.
 
-Name: *Tapasvi* means one who practises *tapas*, disciplined spiritual austerity.
+*Tapasvi* means one who practises *tapas*, disciplined spiritual austerity.
 
-## The problem
+## What you see
 
-Fasting observances in the Hindu and ISKCON traditions follow the lunar calendar. The exact day
-depends on sunrise and the lunar day (tithi) in *your* city, and it differs between traditions.
-Most people find dates in a general calendar that ignores their location, and nothing records
-what they actually kept.
+- **One fast at a time.** The home screen shows only the next Ekadashi or festival, with its date,
+  a live countdown, the time to start the fast at sunrise, and the parana (breaking-fast) window.
+- **A short story and phala** for every Ekadashi and festival: two lines on the story and the spiritual
+  merit (phala) of observing it.
+- **Levels of fasting.** Nirjala, Jala, Phalahar, Ekbhukta, Anna-tyag and Sankalp. Pick one and log
+  whether you fasted. Each level earns merit points.
+- **Location.** Uses your phone's GPS by default, so timings follow you when you travel. In Settings you
+  can pick a city, or enter coordinates and a time zone.
+- **Settings.** Open the menu to see who is signed in, change your location, see your progress
+  (Ekadashi streak, merit points, fasts kept), install the app, or sign out.
 
-## The solution
+**Festivals covered:** Maha Shivaratri, Holi, Ram Navami, Hanuman Jayanti, Chaitra and Sharad
+Navaratri, Raksha Bandhan, Krishna Janmashtami, Ganesh Chaturthi, Dussehra, Karva Chauth and Diwali.
+Plus all 24 Ekadashis, with the names given by Purnimanta (North Indian / ISKCON) months.
 
-- **Location-accurate timings.** Sunrise, tithi start and end, and the parana (breaking-fast)
-  window are calculated for your city. Toronto is the default, and you can enter any latitude,
-  longitude and time zone.
-- **Runs entirely in the browser.** The astronomy engine is in `js/astro.js`. It needs no paid
-  API and no server, so it is fast and works offline once loaded.
-- **Named days, not just dates.** Each Ekadashi carries its name (Nirjala, Devshayani, Vaikuntha
-  and so on). Extra (adhik) months are detected and labelled.
-- **Levels of fasting.** Nirjala, Jala, Phalahar, Ekbhukta, Anna-tyag and Sankalp. Each level
-  earns merit points, so progress is visible.
-- **Your list, your rules.** Untick any fast type you do not observe. Add custom fasts of your own.
-- **Private by design.** Google sign-in, and Firestore rules that let each user read and write only
-  their own data.
+## How the dates are calculated
 
-## Features at a glance
+The Moon and Sun positions are computed in the browser (`src/lib/astro.js`). The app works out the
+tithi (lunar day) at each sunrise for your location. The day you observe a fast is the first sunrise
+that falls inside the tithi. Timings are accurate to a few minutes.
 
-| Area | What you get |
-| --- | --- |
-| Calendar | Ekadashi, Pradosh, Sankashti, Purnima, Amavasya, Maha Shivaratri, Janmashtami, Karva Chauth, Ram Navami, Navaratri, ISKCON days |
-| Timings | Fast-from sunrise, tithi window, parana window ending at Dwadashi |
-| Logging | Pick a fast and a level, then submit, or record "did not fast" |
-| Progress | Total fasts, yearly count, Ekadashi streak, merit points |
-| Tech | HTML, CSS, JavaScript; Firebase Auth and Firestore; deployed on Vercel |
+Rules differ between traditions (Smarta, ISKCON / Vaishnava), and in edge cases a fast can fall a day
+apart. Confirm your exact observance with your temple or a local panchang.
 
-## Run it yourself
+## Tech
 
-1. **Firebase.** Create a project, enable Google sign-in, create a Firestore database, and publish
-   `firestore.rules`. Paste your web config into `js/firebase-config.js`.
-2. **Local.** Run `npx serve .` and open the printed URL. ES modules need an HTTP server, not `file://`.
-3. **Deploy.** Import the repo into Vercel with preset *Other*, no build command, and no
-   environment variables. Then add your Vercel domain under Firebase → Authentication →
-   Authorized domains.
+- **Next.js 15** (App Router) and **React 19**, with **TypeScript**
+- **Tailwind CSS** for styling, **Framer Motion** for animation
+- **Firebase** Google sign-in (Auth) and Firestore for your saved location and logs
+- **PWA**: web app manifest, maskable icons, and a service worker (`public/sw.js`) that caches the app
+  shell so it opens quickly, even with a weak signal
 
-## A note on accuracy
+## Run it locally
 
-Timings are accurate to a few minutes. Rules vary between traditions (Smarta, ISKCON / Vaishnava),
-and in edge cases they can differ by a day. Check your temple's calendar or a Toronto panchang
-(such as drikpanchang.com) for the exact observance.
+Requires Node.js 18.18 or later.
+
+```bash
+npm install
+npm run dev
+```
+
+Open the printed URL (usually `http://localhost:3000`). Sign-in needs that origin listed under Firebase
+Authentication → Authorized domains (`localhost` is allowed by default).
+
+## Firebase setup (one time)
+
+1. Create a project at <https://console.firebase.google.com> (the app uses `tapasvi-91c28`).
+2. **Authentication:** Build → Authentication → Sign-in method → enable **Google**.
+3. **Firestore:** Build → Firestore Database → Create database.
+4. **Rules:** open the Firestore **Rules** tab, paste the contents of `firestore.rules`, and publish.
+5. **Web config:** the config lives in `src/lib/firebase-config.ts`. These values are public identifiers.
+   Security comes from `firestore.rules`.
+6. **Authorized domains:** Authentication → Settings → Authorized domains. Add your Vercel domain.
+
+## Deploy to Vercel
+
+1. Push this repository to GitHub.
+2. In Vercel, choose **Add New → Project** and import the repository.
+3. Framework preset: **Next.js**. Leave the build command and output directory at their defaults.
+4. No environment variables are needed.
+5. Deploy, then add the Vercel domain under Firebase Authentication → Authorized domains.
+
+## Install it on your phone
+
+- **Android (Chrome):** open the site, tap **Install** in the top bar (or the browser menu →
+  **Install app**). It appears on your home screen and opens full screen.
+- **iPhone (Safari):** open the site, tap **Share → Add to Home Screen**. Open it from the home screen.
+- **Desktop (Chrome, Edge):** click the install icon in the address bar.
 
 ## Project layout
 
 ```
-index.html              page
-styles.css              design
-js/astro.js             sun, moon, tithi, sunrise, festival rules, levels
-js/app.js               UI, Google login, Firestore reads and writes
-js/firebase-config.js   Firebase web config
-firestore.rules         per-user data security
+src/
+  app/
+    layout.tsx            metadata, viewport, dark theme colour
+    page.tsx              client-only entry point
+    globals.css           Tailwind base and component classes
+  components/
+    Home.tsx              app shell: loading, sign-in or the fast card
+    FastCard.tsx          the next fast: timings, lore, level and logging
+    SettingsSheet.tsx     account, location, progress, install, sign out
+    Topbar.tsx            brand, install button, menu button
+    LoginView.tsx         sign-in screen
+    Background.tsx        glow orbs and starfield
+    Starfield.tsx         animated star canvas
+    Moon.tsx, Toast.tsx, ServiceWorker.tsx
+  lib/
+    store.tsx             auth, location, logs and the next-fast calculation
+    astro.js              sun, moon, tithi, sunrise and festival rules
+    lore.js               two-line story and phala for each fast
+    location.ts           GPS detection and location resolution
+    cities.ts             city presets
+    firebase.ts           Firebase app, auth and Firestore
+    firebase-config.ts    Firebase web config
+    types.ts              shared types
+public/
+  manifest.json           installable app manifest
+  sw.js                   offline service worker
+  icons/                  app icons (192, 512, maskable, Apple touch)
+firestore.rules           per-user data security
 ```
 
 ## Data model
 
-- `users/{uid}`: location, disabled fast types, custom fasts
-- `fastLogs/{uid}__{fastId}`: one entry per fast, with status, level and points
+- `users/{uid}`: `locationId` (`auto`, a city id, or `custom`) and `custom` (`lat`, `lon`, `tz`)
+- `fastLogs/{uid}__{fastId}`: `uid`, `fastId`, `typeId`, `name`, `date`, `status`
+  (`fasted` or `not_fasted`), `levelId`, `levelName`, `points`, `loggedAt`
+
+Each user can read and write only their own documents, as enforced by `firestore.rules`.
