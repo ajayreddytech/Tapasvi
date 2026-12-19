@@ -63,6 +63,10 @@ Authentication → Authorized domains (`localhost` is allowed by default).
 5. **Web config:** the config lives in `src/lib/firebase-config.ts`. These values are public identifiers.
    Security comes from `firestore.rules`.
 6. **Authorized domains:** Authentication → Settings → Authorized domains. Add your Vercel domain.
+7. **Sign-in handler:** `next.config.mjs` serves Firebase's sign-in handler from your own domain, so
+   installed apps keep the sign-in. In Google Cloud Console → APIs & Services → Credentials, open the
+   **Web client (auto created by Firebase)** and add `https://<your-domain>/__/auth/handler` under
+   **Authorized redirect URIs**. Google shows `redirect_uri_mismatch` if this is missing.
 
 ## Deploy to Vercel
 
