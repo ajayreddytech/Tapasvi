@@ -1,0 +1,20 @@
+rules_version = '2';
+
+// Tapasvi: each signed-in user can read and write only their own data.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /users/{userId} {
+      allow read, create, update: if request.auth != null && request.auth.uid == userId;
+      allow delete: if false;
+    }
+
+    match /fastLogs/{logId} {
+      allow read: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow create, update: if request.auth != null
+        && request.resource.data.uid == request.auth.uid
+        && logId.matches(request.auth.uid + '__.*');
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+    }
+  }
+}
