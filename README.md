@@ -1,76 +1,72 @@
-# Tapasvi: Fasting Tracker
+# Tapasvi
 
-Track Ekadashi, festival and custom fasts, with exact sunrise and tithi timings for your location.
-Sign in with Google, log each fast with its level, and watch your merit points grow.
+**Track your vrats. Honour your practice.**
 
-Plain HTML, CSS and JavaScript (no build step). Data is stored in Firebase Firestore.
-Deploys straight to Vercel.
+Tapasvi is a fasting tracker for Ekadashi, festival and custom fasts. It shows the exact day and
+local timings for your city, lets you log each fast at the level you kept, and tracks your progress
+over time.
 
-## Features
+Name: *Tapasvi* means one who practises *tapas*, disciplined spiritual austerity.
 
-- Google sign-in (Firebase Auth)
-- Location picker (Toronto is the default) with a custom latitude / longitude / time zone option
-- Calendar of upcoming fasts: Ekadashis (named by month), Pradosh, Sankashti, Purnima, Amavasya,
-  Maha Shivaratri, Janmashtami, Karva Chauth, Ram Navami, Navaratri, and ISKCON days
-  (Narasimha Chaturdashi, Guru Purnima, Gaura Purnima, Radhashtami, Nityananda Trayodashi)
-- Exact times: fast starts at local sunrise, tithi start and end, and the parana (breaking fast) window
-- "My fasts list": untick a fast type to remove it from your list, and add custom fasts
-- Log a fast: choose the fast and a level from the dropdown and submit. Or choose "I did not fast"
-- Levels of fasting with merit points, streak, and yearly totals
-- Adhik (extra) months are detected and labelled
+## The problem
 
-## How the dates are computed
+Fasting observances in the Hindu and ISKCON traditions follow the lunar calendar. The exact day
+depends on sunrise and the lunar day (tithi) in *your* city, and it differs between traditions.
+Most people find dates in a general calendar that ignores their location, and nothing records
+what they actually kept.
 
-The app calculates the Moon and Sun positions in the browser (`js/astro.js`). It then works out the
-tithi (lunar day) at each sunrise for your location. Timings are accurate to roughly a few minutes.
+## The solution
 
-Vrat rules differ between traditions. The app uses the common rule (the tithi at sunrise decides
-the day). ISKCON / Vaishnava calendars sometimes differ by a day in edge cases. For your exact
-observance, check your temple's calendar or a panchang for Toronto, such as drikpanchang.com.
+- **Location-accurate timings.** Sunrise, tithi start and end, and the parana (breaking-fast)
+  window are calculated for your city. Toronto is the default, and you can enter any latitude,
+  longitude and time zone.
+- **Runs entirely in the browser.** The astronomy engine is in `js/astro.js`. It needs no paid
+  API and no server, so it is fast and works offline once loaded.
+- **Named days, not just dates.** Each Ekadashi carries its name (Nirjala, Devshayani, Vaikuntha
+  and so on). Extra (adhik) months are detected and labelled.
+- **Levels of fasting.** Nirjala, Jala, Phalahar, Ekbhukta, Anna-tyag and Sankalp. Each level
+  earns merit points, so progress is visible.
+- **Your list, your rules.** Untick any fast type you do not observe. Add custom fasts of your own.
+- **Private by design.** Google sign-in, and Firestore rules that let each user read and write only
+  their own data.
 
-## Setup (one time)
+## Features at a glance
 
-### 1. Firebase
+| Area | What you get |
+| --- | --- |
+| Calendar | Ekadashi, Pradosh, Sankashti, Purnima, Amavasya, Maha Shivaratri, Janmashtami, Karva Chauth, Ram Navami, Navaratri, ISKCON days |
+| Timings | Fast-from sunrise, tithi window, parana window ending at Dwadashi |
+| Logging | Pick a fast and a level, then submit, or record "did not fast" |
+| Progress | Total fasts, yearly count, Ekadashi streak, merit points |
+| Tech | HTML, CSS, JavaScript; Firebase Auth and Firestore; deployed on Vercel |
 
-1. Go to <https://console.firebase.google.com> and create a project (for example `tapasvi`).
-2. **Authentication**: Build > Authentication > Get started > Sign-in method > enable **Google**.
-3. **Firestore**: Build > Firestore Database > Create database (production mode).
-4. Open the Firestore **Rules** tab and paste the contents of `firestore.rules`. Publish.
-5. **Web app config**: Project settings > Your apps > add a Web app (`</>`). Copy the `firebaseConfig`
-   values into `js/firebase-config.js`.
-6. **Authorized domains**: Authentication > Settings > Authorized domains. Add your Vercel domain
-   (for example `tapasvi.vercel.app`). `localhost` is already allowed.
+## Run it yourself
 
-### 2. Run locally
+1. **Firebase.** Create a project, enable Google sign-in, create a Firestore database, and publish
+   `firestore.rules`. Paste your web config into `js/firebase-config.js`.
+2. **Local.** Run `npx serve .` and open the printed URL. ES modules need an HTTP server, not `file://`.
+3. **Deploy.** Import the repo into Vercel with preset *Other*, no build command, and no
+   environment variables. Then add your Vercel domain under Firebase → Authentication →
+   Authorized domains.
 
-Any static server works, for example:
+## A note on accuracy
 
-```bash
-npx serve .
-```
-
-Open the printed URL (for example `http://localhost:3000`). ES modules do not load from `file://`.
-
-### 3. Deploy to Vercel
-
-1. Push this folder to a GitHub repository.
-2. In Vercel, choose **Add New > Project** and import the repository.
-3. Framework preset: **Other**. Build command: empty. Output directory: `.` (the default).
-4. Deploy. Then add the Vercel domain to Firebase Authorized domains (step 1.6).
+Timings are accurate to a few minutes. Rules vary between traditions (Smarta, ISKCON / Vaishnava),
+and in edge cases they can differ by a day. Check your temple's calendar or a Toronto panchang
+(such as drikpanchang.com) for the exact observance.
 
 ## Project layout
 
 ```
-index.html           page structure
-styles.css           design
-js/astro.js          sun/moon, tithi, sunrise, festival rules, levels
-js/app.js            UI, Google login, Firestore reads and writes
-js/firebase-config.js  your Firebase config (paste here)
-firestore.rules      per-user data security
+index.html              page
+styles.css              design
+js/astro.js             sun, moon, tithi, sunrise, festival rules, levels
+js/app.js               UI, Google login, Firestore reads and writes
+js/firebase-config.js   Firebase web config
+firestore.rules         per-user data security
 ```
 
 ## Data model
 
-- `users/{uid}`: `locationId`, `custom` (lat, lon, tz), `disabledTypes[]`, `customFasts[]`
-- `fastLogs/{uid}__{fastId}`: `uid`, `fastId`, `typeId`, `name`, `date`, `status`
-  (`fasted` or `not_fasted`), `levelId`, `levelName`, `points`, `loggedAt`
+- `users/{uid}`: location, disabled fast types, custom fasts
+- `fastLogs/{uid}__{fastId}`: one entry per fast, with status, level and points
