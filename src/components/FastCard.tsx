@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useStore } from "@/lib/store";
 import { FAST_LEVELS_TITLE, addDays, formatDay } from "@/lib/astro";
 import { LORE, SIGNIFICANCE } from "@/lib/lore";
@@ -50,7 +50,7 @@ const fade = (i: number) => ({
 });
 
 export default function FastCard() {
-  const { next, today, location, level, levels, setLevelId, logs, logFast, user } = useStore();
+  const { next, occurrences, today, location, level, levels, setLevelId, logs, logFast, user } = useStore();
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState<"fasted" | "not_fasted" | null>(null);
 
@@ -59,9 +59,22 @@ export default function FastCard() {
     return () => clearInterval(id);
   }, []);
 
+  // The fast whose break is today or tomorrow, even when it is not the next fast.
+  const breakFast = useMemo(() => {
+    const tomorrow = addDays(today, 1);
+    const cands = occurrences.filter((o) => {
+      if (o.paranaFrom == null) return false;
+      const d = dayOf(o.paranaFrom, location.tz);
+      const open = o.paranaBy == null || o.paranaBy > now;
+      return (d === today || d === tomorrow) && open;
+    });
+    return cands[cands.length - 1] ?? null;
+  }, [occurrences, today, location.tz, now]);
+
   if (!next) {
     return <p className="glass p-6 text-center text-muted">No fast found in the coming year.</p>;
   }
+  const pf = breakFast ?? next;
 
   const isEk = next.isEkadashi;
   const text = lore[next.loreKey] ?? lore[next.typeId];
@@ -106,16 +119,20 @@ export default function FastCard() {
           </span>
           <b>{clock(next.fastFrom, location.tz)}</b>
         </div>
-        {isEk && (
+        {pf.paranaFrom != null && (
           <div className="tile">
             <span>
               Break fast (parana)
-              {relDay(next.paranaFrom, location.tz, today) && <> · {relDay(next.paranaFrom, location.tz, today)}</>}
+              {relDay(pf.paranaFrom, location.tz, today) && <> · {relDay(pf.paranaFrom, location.tz, today)}</>}
             </span>
             <b>
-              After {clock(next.paranaFrom, location.tz)}
-              <br />
-              before {clock(next.paranaBy, location.tz, !!next.paranaBy && !!next.paranaFrom && dayOf(next.paranaBy, location.tz) !== dayOf(next.paranaFrom, location.tz))}
+              After {clock(pf.paranaFrom, location.tz, !!pf.paranaFrom && dayOf(pf.paranaFrom, location.tz) !== dayOf(pf.fastFrom, location.tz))}
+              {pf.paranaBy && (
+                <>
+                  <br />
+                  before {clock(pf.paranaBy, location.tz, dayOf(pf.paranaBy, location.tz) !== dayOf(pf.paranaFrom, location.tz))}
+                </>
+              )}
             </b>
           </div>
         )}
@@ -148,7 +165,16 @@ export default function FastCard() {
                 key={l.id}
                 role="radio"
                 aria-checked={on}
-                onClick={() => setLevelId(l.id)}
+                onClick={(e) => {
+                  setLevelId(l.id);
+                  // Scroll only the level row sideways, so the page itself does not move.
+                  const btn = e.currentTarget;
+                  const row = btn.parentElement;
+                  if (row) {
+                    const left = btn.getBoundingClientRect().left - row.getBoundingClientRect().left + row.scrollLeft - (row.clientWidth - btn.clientWidth) / 2;
+                    row.scrollTo({ left, behavior: "smooth" });
+                  }
+                }}
                 className={`relative shrink-0 rounded-full px-4 py-2 text-sm font-medium transition-colors ${
                   on ? "text-night" : "text-muted hover:text-ink"
                 }`}
@@ -178,8 +204,7 @@ export default function FastCard() {
           >
             {level ? (
               <>
-                {level.desc}
-                <span className="mt-1 block text-center text-gold">+{level.points} Spiritual credits</span>
+                {level.desc} <span className="font-semibold text-gold">+{level.points} Spiritual credits</span>
               </>
             ) : (
               "Choose the level that suits you today."

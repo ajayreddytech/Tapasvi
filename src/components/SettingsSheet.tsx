@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useStore } from "@/lib/store";
 import { CITIES } from "@/lib/cities";
 import { deviceTz } from "@/lib/location";
-import { addDays, formatDay, getOccurrences, todayInTz } from "@/lib/astro";
+import { formatDay, getOccurrences, todayInTz } from "@/lib/astro";
 import type { FastLog, Location, Occurrence } from "@/lib/types";
 import { fastDisplayName } from "@/lib/sanskrit";
 
@@ -235,7 +235,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
               </button>
             </div>
           </motion.aside>
-          {listOpen && <ListModal kind={listOpen} location={location} logs={logs} occurrences={occurrences} onClose={() => setListOpen(null)} />}
+          {listOpen && <ListModal kind={listOpen} location={location} logs={logs} onClose={() => setListOpen(null)} />}
         </>
       )}
     </AnimatePresence>
@@ -245,22 +245,36 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
 type ListKind = "upcoming" | "past-ek" | "past-fest";
 
 const LIST_TITLES: Record<ListKind, { title: string; empty: string }> = {
-  upcoming: { title: "Past Fasts", empty: "No Ekādaśīs or festivals ahead." },
-  "past-ek": { title: "Past Ekādaśīs", empty: "No Ekādaśīs ahead." },
-  "past-fest": { title: "Past Festivals", empty: "No festivals ahead." },
+  upcoming: { title: "Past Fasts", empty: "Nothing yet. Your history starts from the day you began using Tapasvi." },
+  "past-ek": { title: "Past Ekādaśīs", empty: "No Ekādaśīs yet. Your history starts from the day you began using Tapasvi." },
+  "past-fest": { title: "Past Festivals", empty: "No festivals yet. Your history starts from the day you began using Tapasvi." },
 };
 
-// Ekādaśīs and festivals for this location, from today onward, in date order,
+// The day this device first opened Tapasvi. History begins here, not before.
+const SINCE_KEY = "tapasvi.since";
+function sinceDate(tz: string): string {
+  const saved = window.localStorage.getItem(SINCE_KEY);
+  if (saved) return saved;
+  const today = todayInTz(tz);
+  window.localStorage.setItem(SINCE_KEY, today);
+  return today;
+}
+const dayDiff = (a: string, b: string) =>
+  Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / 86400000);
+
+// Ekādaśīs and festivals from the start date up to today, in date order,
 // with whether each was logged.
-function ListModal({ kind, location, logs, occurrences, onClose }: { kind: ListKind; location: Location; logs: FastLog[]; occurrences: Occurrence[]; onClose: () => void }) {
+function ListModal({ kind, location, logs, onClose }: { kind: ListKind; location: Location; logs: FastLog[]; onClose: () => void }) {
   const { title, empty } = LIST_TITLES[kind];
+  const since = useMemo(() => sinceDate(location.tz), [location.tz]);
   const items = useMemo(() => {
     const today = todayInTz(location.tz);
-    const all = occurrences.filter((o) => o.date >= today);
+    if (since > today) return [];
+    const all = getOccurrences(location, since, dayDiff(since, today) + 1).filter((o) => o.date >= since && o.date <= today);
     if (kind === "past-ek") return all.filter((o) => o.isEkadashi);
     if (kind === "past-fest") return all.filter((o) => !o.isEkadashi);
     return all;
-  }, [kind, location, occurrences]);
+  }, [kind, location, since]);
   const logFor = (id: string) => logs.find((l) => l.fastId === id);
   const fasted = logs.filter((l) => l.status === "fasted").length;
   const points = logs.reduce((s, l) => s + (l.points || 0), 0);
@@ -287,8 +301,8 @@ function ListModal({ kind, location, logs, occurrences, onClose }: { kind: ListK
             <h2 className="font-display text-xl font-semibold text-gradient">{title}</h2>
             <p className="text-xs text-muted">
               {kind === "upcoming"
-                ? `${fasted} kept · ${points} Spiritual credits · ${items.length} ahead`
-                : `${location.name} · ${items.length} from today`}
+                ? `${fasted} kept · ${points} Spiritual credits · ${items.length} so far`
+                : `${location.name} · ${items.length} so far`}
             </p>
           </div>
           <button onClick={onClose} className="icon-btn" aria-label={`Close ${title}`}>
