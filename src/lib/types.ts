@@ -59,4 +59,7 @@ export interface CustomCoords {
 export interface UserData {
   locationId?: string;
   custom?: CustomCoords | null;
+  levelId?: string | null;
+  /** First day this account started using Tapasvi, YYYY-MM-DD. History begins here. */
+  since?: string | null;
 }

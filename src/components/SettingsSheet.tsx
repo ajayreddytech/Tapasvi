@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useStore } from "@/lib/store";
 import { CITIES } from "@/lib/cities";
 import { deviceTz } from "@/lib/location";
-import { formatDay, getOccurrences, todayInTz } from "@/lib/astro";
+import { creditsLabel, formatDay, getOccurrences, todayInTz } from "@/lib/astro";
 import type { FastLog, Location, Occurrence } from "@/lib/types";
 import { fastDisplayName } from "@/lib/sanskrit";
 
@@ -22,8 +22,17 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
     setTouch(window.matchMedia("(pointer: coarse)").matches);
   }, []);
 
-  const mode: Mode =
+  // Close the sheet and any list opened from it, so reopening never shows a stale list.
+  const close = () => {
+    setListOpen(null);
+    onClose();
+  };
+
+  const savedMode: Mode =
     userData.locationId === "custom" ? "custom" : CITIES.some((c) => c.id === userData.locationId) ? "city" : "auto";
+  // The choice shows at once; it follows the saved setting once that is stored.
+  const [mode, setMode] = useState<Mode>(savedMode);
+  useEffect(() => setMode(savedMode), [savedMode]);
 
   const [cityId, setCityId] = useState(CITIES[0].id);
   const [lat, setLat] = useState("");
@@ -44,7 +53,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
   }, [userData]);
 
   const onDragEnd = (_: unknown, info: PanInfo) => {
-    if (info.offset.y > 120 || info.velocity.y > 600) onClose();
+    if (info.offset.y > 120 || info.velocity.y > 600) close();
   };
 
   const submitCustom = async () => {
@@ -79,8 +88,8 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm"
+            onClick={close}
+            className="fixed inset-0 z-40 bg-black/60"
           />
           <motion.aside
             key="sheet"
@@ -100,7 +109,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
             <div className="mx-auto mt-2.5 h-1.5 w-12 shrink-0 rounded-full bg-white/20" />
             <div className="flex items-center justify-between px-6 pb-2 pt-3">
               <h2 className="font-display text-2xl font-semibold text-gradient">Settings</h2>
-              <button onClick={onClose} className="icon-btn" aria-label="Close settings">
+              <button onClick={close} className="icon-btn" aria-label="Close settings">
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
                   <path d="M6 6l12 12M18 6L6 18" />
                 </svg>
@@ -143,6 +152,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
                       key={m.id}
                       aria-pressed={mode === m.id}
                       onClick={() => {
+                        setMode(m.id);
                         if (m.id === "auto") useAutoLocation();
                         else if (m.id === "city") saveCity(cityId);
                       }}
@@ -220,7 +230,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
                 <button onClick={() => setListOpen("upcoming")} className="btn-ghost w-full">
                   Past Fasts
                 </button>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <button onClick={() => setListOpen("past-ek")} className="btn-ghost w-full">
                     Past Ekādaśīs
                   </button>
@@ -235,7 +245,9 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
               </button>
             </div>
           </motion.aside>
-          {listOpen && <ListModal kind={listOpen} location={location} logs={logs} onClose={() => setListOpen(null)} />}
+          {listOpen && (
+            <ListModal kind={listOpen} location={location} logs={logs} since={userData.since ?? ""} onClose={() => setListOpen(null)} />
+          )}
         </>
       )}
     </AnimatePresence>
@@ -250,24 +262,28 @@ const LIST_TITLES: Record<ListKind, { title: string; empty: string }> = {
   "past-fest": { title: "Past Festivals", empty: "No festivals yet. Your history starts from the day you began using Tapasvi." },
 };
 
-// The day this device first opened Tapasvi. History begins here, not before.
-const SINCE_KEY = "tapasvi.since";
-function sinceDate(tz: string): string {
-  const saved = window.localStorage.getItem(SINCE_KEY);
-  if (saved) return saved;
-  const today = todayInTz(tz);
-  window.localStorage.setItem(SINCE_KEY, today);
-  return today;
-}
 const dayDiff = (a: string, b: string) =>
   Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / 86400000);
 
 // Ekādaśīs and festivals from the start date up to today, in date order,
 // with whether each was logged.
-function ListModal({ kind, location, logs, onClose }: { kind: ListKind; location: Location; logs: FastLog[]; onClose: () => void }) {
+// `since` is the account's start day (stored with the account), so every device shows the same history.
+function ListModal({
+  kind,
+  location,
+  logs,
+  since,
+  onClose,
+}: {
+  kind: ListKind;
+  location: Location;
+  logs: FastLog[];
+  since: string;
+  onClose: () => void;
+}) {
   const { title, empty } = LIST_TITLES[kind];
-  const since = useMemo(() => sinceDate(location.tz), [location.tz]);
   const items = useMemo(() => {
+    if (!since) return [];
     const today = todayInTz(location.tz);
     if (since > today) return [];
     const all = getOccurrences(location, since, dayDiff(since, today) + 1).filter((o) => o.date >= since && o.date <= today);
@@ -285,7 +301,7 @@ function ListModal({ kind, location, logs, onClose }: { kind: ListKind; location
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         onClick={onClose}
-        className="fixed inset-0 z-[60] bg-black/70 backdrop-blur-sm"
+        className="fixed inset-0 z-[60] bg-black/70"
       />
       <motion.div
         role="dialog"
@@ -326,7 +342,7 @@ function ListModal({ kind, location, logs, onClose }: { kind: ListKind; location
                 <p className="mt-1 text-xs text-muted">{formatDay(o.date)}</p>
                 {log?.status === "fasted" && (
                   <p className="mt-2 text-sm text-muted">
-                    {log.levelName} · <span className="text-gold">+{log.points} Spiritual credits</span>
+                    {log.levelName} · <span className="text-gold">{creditsLabel(log.points)}</span>
                   </p>
                 )}
               </div>

@@ -20,12 +20,13 @@ import {
 } from "firebase/auth";
 import { collection, doc, getDoc, getDocs, query, setDoc, where } from "firebase/firestore";
 import { auth, db, googleProvider } from "./firebase";
-import { FAST_LEVELS, getOccurrences, todayInTz } from "./astro";
+import { FAST_LEVELS, creditsLabel, getOccurrences, todayInTz } from "./astro";
 import { deviceTz, detectGeo, readGeo, resolveLocation, type Geo } from "./location";
 import type { FastLog, Level, Location, Occurrence, UserData } from "./types";
 
 const LOOKAHEAD_DAYS = 400;
-const LEVEL_KEY = "tapasvi.level";
+const LEVEL_KEY = "tapasvi.level"; // legacy, read once to move into the account
+const SINCE_KEY = "tapasvi.since"; // legacy, read once to move into the account
 
 export interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -90,7 +91,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [logs, setLogs] = useState<FastLog[]>([]);
   const [geo, setGeo] = useState<Geo | null>(null);
   const [locating, setLocating] = useState(false);
-  const [levelId, setLevelIdState] = useState<string | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -115,8 +115,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // One-time boot: saved geo, saved level, and the result of a redirect sign-in.
   useEffect(() => {
     setGeo(readGeo());
-    const savedLevel = window.localStorage.getItem(LEVEL_KEY);
-    if (savedLevel) setLevelIdState(savedLevel);
     getRedirectResult(auth).catch((e: Error) => showToast(`Sign-in failed: ${e.message}`, "error"));
   }, [showToast]);
 
@@ -135,9 +133,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           getDoc(doc(db, "users", u.uid)),
           getDocs(query(collection(db, "fastLogs"), where("uid", "==", u.uid))),
         ]);
-        const data: UserData = uSnap.exists()
+        let data: UserData = uSnap.exists()
           ? { locationId: "auto", custom: null, ...(uSnap.data() as UserData) }
           : { locationId: "auto", custom: null };
+        // One-time move of older device-only settings into the account, so every device agrees.
+        const legacyLevel = window.localStorage.getItem(LEVEL_KEY);
+        const legacySince = window.localStorage.getItem(SINCE_KEY);
+        const patch: UserData = {};
+        if (!data.levelId && legacyLevel) patch.levelId = legacyLevel;
+        if (!data.since) patch.since = legacySince || todayInTz(deviceTz());
+        if (Object.keys(patch).length) {
+          await setDoc(doc(db, "users", u.uid), patch, { merge: true });
+          data = { ...data, ...patch };
+        }
+        window.localStorage.removeItem(LEVEL_KEY);
+        window.localStorage.removeItem(SINCE_KEY);
         setUserData(data);
         setLogs(lSnap.docs.map((d) => ({ docId: d.id, ...(d.data() as Omit<FastLog, "docId">) })));
         if (!data.locationId || data.locationId === "auto") refreshGeo();
@@ -166,11 +176,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
   }, [showToast]);
 
-  const setLevelId = useCallback((id: string) => {
-    setLevelIdState(id);
-    window.localStorage.setItem(LEVEL_KEY, id);
-  }, []);
-
   // ---------- Derived ----------
   const location = useMemo(() => resolveLocation(userData, geo), [userData, geo]);
   const today = todayInTz(location.tz);
@@ -181,7 +186,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [location.lat, location.lon, location.tz, today],
   );
   const next = useMemo(() => occurrences.find((o) => o.date >= today) ?? null, [occurrences, today]);
-  const level = FAST_LEVELS.find((l: Level) => l.id === levelId) ?? null;
+  const level = FAST_LEVELS.find((l: Level) => l.id === userData.levelId) ?? null;
 
   const stats = useMemo<Stats>(() => {
     const fasted = logs.filter((l) => l.status === "fasted");
@@ -225,15 +230,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     showToast("Signed out. See you soon.");
   }, [showToast]);
 
+  // Settings change at once on screen; the save to Firestore runs behind it and is undone if it fails.
   const persist = useCallback(
     async (patch: UserData, message: string) => {
       if (!user) return;
+      const previous = userData;
       const merged = { ...userData, ...patch };
+      setUserData(merged);
+      if (message) showToast(message);
       try {
         await setDoc(doc(db, "users", user.uid), merged, { merge: true });
-        setUserData(merged);
-        showToast(message);
       } catch (e) {
+        setUserData(previous);
         showToast(`Could not save: ${(e as Error).message}`, "error");
       }
     },
@@ -241,9 +249,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
 
   const useAutoLocation = useCallback(async () => {
-    await persist({ locationId: "auto" }, "Using your current location");
+    // Start GPS straight away; do not wait for the save.
+    void persist({ locationId: "auto" }, "Using your current location");
     await refreshGeo();
   }, [persist, refreshGeo]);
+
+  const setLevelId = useCallback((id: string) => persist({ levelId: id }, ""), [persist]);
 
   const saveCity = useCallback((id: string) => persist({ locationId: id }, "Location saved"), [persist]);
 
@@ -270,21 +281,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         points: fasted && level ? level.points : 0,
         loggedAt: new Date().toISOString(),
       };
-      try {
-        await setDoc(doc(db, "fastLogs", docId), entry);
-      } catch (e) {
-        showToast(`Could not save: ${(e as Error).message}`, "error");
-        return false;
-      }
+      // Show the log at once; undo it if the save fails.
+      const before = logs.find((l) => l.docId === docId);
       setLogs((prev) => [...prev.filter((l) => l.docId !== docId), { docId, ...entry }]);
       showToast(
         fasted
-          ? `Logged: ${next.name} (${level?.name}). +${level?.points} Spiritual credits.`
+          ? `Logged: ${next.name} (${level?.name}). ${creditsLabel(level?.points ?? 0)}.`
           : "Logged as not fasted. Tomorrow is a new chance.",
       );
+      try {
+        await setDoc(doc(db, "fastLogs", docId), entry);
+      } catch (e) {
+        setLogs((prev) => [...prev.filter((l) => l.docId !== docId), ...(before ? [before] : [])]);
+        showToast(`Could not save: ${(e as Error).message}`, "error");
+        return false;
+      }
       return true;
     },
-    [user, next, level, showToast],
+    [user, next, level, logs, showToast],
   );
 
   const installApp = useCallback(async () => {

@@ -303,6 +303,9 @@ export const FAST_LEVELS = [
   { id: 'no-fast', name: 'Anupavasa', points: 0, desc: 'Today is a wonderful chance to earn real spiritual benefit with very little effort. Choose any Ekādaśī food you enjoy, and let this simple observance add to your Spiritual credits.' },
 ];
 
+// Credit line for a level. Anupavasa earns 0, so it is encouraged rather than shown as +0.
+export const creditsLabel = (points) => (points > 0 ? `+${points} Spiritual credits` : 'Get immense spiritual credits');
+
 /**
  * Returns all fast occurrences whose observed day falls in [startDate, startDate + days).
  * loc = { lat, lon, tz }. startDate = 'YYYY-MM-DD' in loc.tz.
@@ -402,7 +405,7 @@ export function formatTime(ms, tz) {
 export function formatDay(dateStr) {
   const [y, m, d] = dateStr.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString('en-CA', {
-    weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC',
+    weekday: 'long', year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC',
   });
 }
 

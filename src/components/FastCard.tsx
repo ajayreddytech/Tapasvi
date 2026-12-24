@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useMemo, useState } from "react";
 import { useStore } from "@/lib/store";
-import { FAST_LEVELS_TITLE, addDays, formatDay } from "@/lib/astro";
+import { FAST_LEVELS_TITLE, addDays, creditsLabel, formatDay } from "@/lib/astro";
 import { LORE, SIGNIFICANCE } from "@/lib/lore";
 import { LEVEL_IAST, fastDisplayName } from "@/lib/sanskrit";
 import type { Lore } from "@/lib/types";
@@ -204,7 +204,7 @@ export default function FastCard() {
           >
             {level ? (
               <>
-                {level.desc} <span className="font-semibold text-gold">+{level.points} Spiritual credits</span>
+                {level.desc} <span className="font-semibold text-gold">{creditsLabel(level.points)}</span>
               </>
             ) : (
               "Choose the level that suits you today."
@@ -232,7 +232,7 @@ export default function FastCard() {
             className={`relative mt-4 text-center text-sm ${logged.status === "fasted" ? "text-ok" : "text-muted"}`}
           >
             {logged.status === "fasted"
-              ? `✓ You fasted · ${logged.levelName} · +${logged.points} Spiritual credits`
+              ? `✓ You fasted · ${logged.levelName} · ${creditsLabel(logged.points)}`
               : "Recorded as not fasted this time"}
           </motion.p>
         )}

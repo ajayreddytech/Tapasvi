@@ -32,8 +32,13 @@ export default function Starfield() {
       ctx.globalAlpha = 1;
     };
 
+    // The twinkle is slow, so 30 frames a second looks the same and leaves the main thread free for taps and animation.
+    let last = 0;
     const loop = (now: number) => {
-      draw(now);
+      if (now - last >= 33) {
+        last = now;
+        draw(now);
+      }
       raf = requestAnimationFrame(loop);
     };
 
