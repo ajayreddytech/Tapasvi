@@ -1,6 +1,8 @@
 // Tapasvi offline cache. Keeps the app shell and Firebase SDK available offline.
+// Pages and app scripts always come from the network first, so the app never runs
+// a stale version after an update. The cache is used only when the network fails.
 // Bump CACHE when the shell changes so old caches are removed on the next visit.
-const CACHE = "tapasvi-v3";
+const CACHE = "tapasvi-v4";
 const SHELL = ["/", "/manifest.json", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/apple-touch-icon.png"];
 
 self.addEventListener("install", (event) => {
@@ -23,17 +25,19 @@ self.addEventListener("fetch", (event) => {
   const sameOrigin = url.origin === self.location.origin && !url.pathname.startsWith("/__/");
   const firebaseSdk = url.hostname === "www.gstatic.com" && url.pathname.startsWith("/firebasejs/");
   if (!sameOrigin && !firebaseSdk) return; // Firestore and Auth calls always go to the network.
-  event.respondWith(staleWhileRevalidate(req));
+  event.respondWith(networkFirst(req));
 });
 
-async function staleWhileRevalidate(req) {
+async function networkFirst(req) {
   const cache = await caches.open(CACHE);
-  const cached = await cache.match(req);
-  const network = fetch(req)
-    .then((res) => {
-      if (res && res.ok) cache.put(req, res.clone());
-      return res;
-    })
-    .catch(() => cached);
-  return cached || network;
+  try {
+    const res = await fetch(req);
+    if (res && res.ok) cache.put(req, res.clone());
+    return res;
+  } catch {
+    const cached = await cache.match(req);
+    if (cached) return cached;
+    if (req.mode === "navigate") return cache.match("/");
+    return Response.error();
+  }
 }

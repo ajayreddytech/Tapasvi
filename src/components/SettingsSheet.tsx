@@ -6,13 +6,13 @@ import { useStore } from "@/lib/store";
 import { CITIES } from "@/lib/cities";
 import { deviceTz } from "@/lib/location";
 import { addDays, formatDay, getOccurrences, todayInTz } from "@/lib/astro";
-import type { FastLog, Location } from "@/lib/types";
+import type { FastLog, Location, Occurrence } from "@/lib/types";
 import { fastDisplayName } from "@/lib/sanskrit";
 
 type Mode = "auto" | "city" | "custom";
 
 export default function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { user, location, userData, stats, logs, locating, useAutoLocation, saveCity, saveCustom, signOutNow, showToast } =
+  const { user, location, userData, stats, logs, occurrences, locating, useAutoLocation, saveCity, saveCustom, signOutNow, showToast } =
     useStore();
 
   const [listOpen, setListOpen] = useState<ListKind | null>(null);
@@ -206,8 +206,9 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
               {/* Progress */}
               <section className="panel">
                 <h3 className="panel-title">Your progress</h3>
-                <div className="mt-4 grid grid-cols-3 gap-3">
+                <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
                   <Stat value={stats.streak} label="Ekādaśī streak" />
+                  <Stat value={stats.festivalStreak} label="Festival streak" />
                   <Stat value={stats.points} label="Spiritual credits" />
                   <Stat value={stats.total} label="Fasts kept" />
                 </div>
@@ -219,12 +220,14 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
                 <button onClick={() => setListOpen("upcoming")} className="btn-ghost w-full">
                   Past Fasts
                 </button>
-                <button onClick={() => setListOpen("past-ek")} className="btn-ghost w-full">
-                  Past Ekādaśīs
-                </button>
-                <button onClick={() => setListOpen("past-fest")} className="btn-ghost w-full">
-                  Past Festivals
-                </button>
+                <div className="grid grid-cols-2 gap-3">
+                  <button onClick={() => setListOpen("past-ek")} className="btn-ghost w-full">
+                    Past Ekādaśīs
+                  </button>
+                  <button onClick={() => setListOpen("past-fest")} className="btn-ghost w-full">
+                    Past Festivals
+                  </button>
+                </div>
               </section>
 
               <button onClick={signOutNow} className="btn-danger w-full">
@@ -232,7 +235,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
               </button>
             </div>
           </motion.aside>
-          {listOpen && <ListModal kind={listOpen} location={location} logs={logs} onClose={() => setListOpen(null)} />}
+          {listOpen && <ListModal kind={listOpen} location={location} logs={logs} occurrences={occurrences} onClose={() => setListOpen(null)} />}
         </>
       )}
     </AnimatePresence>
@@ -242,22 +245,22 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
 type ListKind = "upcoming" | "past-ek" | "past-fest";
 
 const LIST_TITLES: Record<ListKind, { title: string; empty: string }> = {
-  upcoming: { title: "Past Fasts", empty: "No Ekādaśīs or festivals in the next 400 days." },
-  "past-ek": { title: "Past Ekādaśīs", empty: "No past Ekādaśīs in the last 400 days." },
-  "past-fest": { title: "Past Festivals", empty: "No past festivals in the last 400 days." },
+  upcoming: { title: "Past Fasts", empty: "No Ekādaśīs or festivals ahead." },
+  "past-ek": { title: "Past Ekādaśīs", empty: "No Ekādaśīs ahead." },
+  "past-fest": { title: "Past Festivals", empty: "No festivals ahead." },
 };
 
-// Ekādaśīs and festivals for this location, with whether each was logged.
-// "upcoming" = from today onward, chronological. "past-*" = before today, newest first.
-function ListModal({ kind, location, logs, onClose }: { kind: ListKind; location: Location; logs: FastLog[]; onClose: () => void }) {
+// Ekādaśīs and festivals for this location, from today onward, in date order,
+// with whether each was logged.
+function ListModal({ kind, location, logs, occurrences, onClose }: { kind: ListKind; location: Location; logs: FastLog[]; occurrences: Occurrence[]; onClose: () => void }) {
   const { title, empty } = LIST_TITLES[kind];
   const items = useMemo(() => {
     const today = todayInTz(location.tz);
-    const all = getOccurrences(location, addDays(today, -400), 800);
-    if (kind === "upcoming") return all.filter((o) => o.date >= today);
-    const past = all.filter((o) => o.date < today);
-    return (kind === "past-ek" ? past.filter((o) => o.isEkadashi) : past.filter((o) => !o.isEkadashi)).reverse();
-  }, [kind, location]);
+    const all = occurrences.filter((o) => o.date >= today);
+    if (kind === "past-ek") return all.filter((o) => o.isEkadashi);
+    if (kind === "past-fest") return all.filter((o) => !o.isEkadashi);
+    return all;
+  }, [kind, location, occurrences]);
   const logFor = (id: string) => logs.find((l) => l.fastId === id);
   const fasted = logs.filter((l) => l.status === "fasted").length;
   const points = logs.reduce((s, l) => s + (l.points || 0), 0);
@@ -285,7 +288,7 @@ function ListModal({ kind, location, logs, onClose }: { kind: ListKind; location
             <p className="text-xs text-muted">
               {kind === "upcoming"
                 ? `${fasted} kept · ${points} Spiritual credits · ${items.length} ahead`
-                : `${location.name} · ${items.length} in the last 400 days`}
+                : `${location.name} · ${items.length} from today`}
             </p>
           </div>
           <button onClick={onClose} className="icon-btn" aria-label={`Close ${title}`}>

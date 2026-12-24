@@ -291,16 +291,16 @@ export const FAST_LEVELS_TITLE = 'Upavāsa Stara';
 
 // Fasting levels, from strictest to lightest. Points feed the progress score.
 export const FAST_LEVELS = [
-  { id: 'nirjala', name: 'Nirjala', points: 9, desc: 'No food and no water. The strictest level.' },
-  { id: 'jala', name: 'Jala', points: 8, desc: 'Water only, no food.' },
-  { id: 'herbal-tea', name: 'Kashaya', points: 7, desc: 'Herbal teas with lemon and honey.' },
-  { id: 'liquids-juices', name: 'Rasa', points: 6, desc: 'Liquids and juices.' },
-  { id: 'dairy', name: 'Ksheera', points: 5, desc: 'Milk, yogurt, lassi, buttermilk and other dairy.' },
-  { id: 'fruits', name: 'Phalahar', points: 4, desc: 'Fruits as the main food.' },
-  { id: 'nakta', name: 'Nakta', points: 3, desc: 'One vrat meal, eaten at dinner after sunset.' },
-  { id: 'ekbhukta', name: 'Ekbhukta', points: 3, desc: 'One vrat meal, eaten at any time of day.' },
-  { id: 'ekadashi-food', name: 'Vratahar', points: 2, desc: 'Vrat food, with no limit on the number of meals.' },
-  { id: 'no-fast', name: 'Anupavasa', points: 0, desc: 'No fast observed today.' },
+  { id: 'nirjala', name: 'Nirjala', points: 9, desc: 'A gentle, complete rest from food and water, for those who feel called to it.' },
+  { id: 'jala', name: 'Jala', points: 8, desc: 'Only water, a calm way to rest the body and quiet the mind.' },
+  { id: 'herbal-tea', name: 'Kashaya', points: 7, desc: 'Warm herbal teas with lemon and honey, soothing and light.' },
+  { id: 'liquids-juices', name: 'Rasa', points: 6, desc: 'Fresh liquids and juices, nourishing and easy on the body.' },
+  { id: 'dairy', name: 'Ksheera', points: 5, desc: 'Milk, yogurt, lassi and buttermilk, gentle and cooling.' },
+  { id: 'fruits', name: 'Phalahar', points: 4, desc: 'Fresh fruit as your main food, sweet and simple.' },
+  { id: 'nakta', name: 'Nakta', points: 3, desc: 'One gentle vrat meal in the evening, after sunset.' },
+  { id: 'ekbhukta', name: 'Ekbhukta', points: 3, desc: 'One comforting vrat meal, at any time of day that suits you.' },
+  { id: 'ekadashi-food', name: 'Vratahar', points: 2, desc: 'Enjoy vrat food as often as you like through the day.' },
+  { id: 'no-fast', name: 'Anupavasa', points: 0, desc: 'Today is a wonderful chance to earn real spiritual benefit with very little effort. Choose any Ekādaśī food you enjoy, and let this simple observance add to your Spiritual credits.' },
 ];
 
 /**

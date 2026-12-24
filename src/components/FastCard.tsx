@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { useStore } from "@/lib/store";
-import { FAST_LEVELS_TITLE, formatDay } from "@/lib/astro";
+import { FAST_LEVELS_TITLE, addDays, formatDay } from "@/lib/astro";
 import { LORE, SIGNIFICANCE } from "@/lib/lore";
 import { LEVEL_IAST, fastDisplayName } from "@/lib/sanskrit";
 import type { Lore } from "@/lib/types";
@@ -22,6 +22,15 @@ const clock = (ms: number | null | undefined, tz: string, withDay = false) =>
       }).format(new Date(ms));
 
 const dayOf = (ms: number, tz: string) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date(ms));
+
+// "Today" or "Tomorrow" when an instant falls on one of those days in the user's zone.
+const relDay = (ms: number | null | undefined, tz: string, today: string) => {
+  if (ms == null || Number.isNaN(ms)) return "";
+  const d = dayOf(ms, tz);
+  if (d === today) return "Today";
+  if (d === addDays(today, 1)) return "Tomorrow";
+  return "";
+};
 
 function countdownText(fastFrom: number, date: string, today: string, now: number) {
   const ms = fastFrom - now;
@@ -74,7 +83,7 @@ export default function FastCard() {
       <div className={`pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full blur-3xl ${isEk ? "bg-gold/20" : "bg-rose/25"}`} />
 
       <div className="relative flex items-center justify-between gap-3">
-        <span className="kicker">{isEk ? "Next Ekadashi" : "Next festival"}</span>
+        <span className="kicker">{isEk ? "Next Ekādaśī" : "Next Festival"}</span>
         <span className="chip-soft">
           <span className="live-dot" />
           <span>{countdownText(next.fastFrom, next.date, today, now)}</span>
@@ -91,12 +100,18 @@ export default function FastCard() {
 
       <motion.div {...fade(2)} className="relative mt-6 grid gap-3 sm:grid-cols-2">
         <div className="tile">
-          <span>Fast from sunrise</span>
+          <span>
+            Fast from sunrise
+            {relDay(next.fastFrom, location.tz, today) && <> · {relDay(next.fastFrom, location.tz, today)}</>}
+          </span>
           <b>{clock(next.fastFrom, location.tz)}</b>
         </div>
         {isEk && (
           <div className="tile">
-            <span>Break fast (parana)</span>
+            <span>
+              Break fast (parana)
+              {relDay(next.paranaFrom, location.tz, today) && <> · {relDay(next.paranaFrom, location.tz, today)}</>}
+            </span>
             <b>
               After {clock(next.paranaFrom, location.tz)}
               <br />
@@ -127,7 +142,7 @@ export default function FastCard() {
         <p className="mb-2 text-xs font-medium uppercase tracking-[0.18em] text-muted">{FAST_LEVELS_TITLE}</p>
         <div role="radiogroup" aria-label="Level of fasting" className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
           {levels.map((l) => {
-            const on = l.id === level.id;
+            const on = l.id === level?.id;
             return (
               <button
                 key={l.id}
@@ -154,23 +169,30 @@ export default function FastCard() {
         </div>
         <AnimatePresence mode="wait">
           <motion.p
-            key={level.id}
+            key={level?.id ?? "none"}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.2 }}
             className="mt-3 min-h-[2.5rem] text-sm text-muted"
           >
-            {level.desc} <span className="text-gold">+{level.points} Spiritual credits</span>
+            {level ? (
+              <>
+                {level.desc}
+                <span className="mt-1 block text-center text-gold">+{level.points} Spiritual credits</span>
+              </>
+            ) : (
+              "Choose the level that suits you today."
+            )}
           </motion.p>
         </AnimatePresence>
       </motion.div>
 
-      <motion.div {...fade(5)} className="relative mt-4 grid gap-3 sm:grid-cols-2">
-        <motion.button whileTap={{ scale: 0.96 }} disabled={!!busy} onClick={() => act("fasted")} className="btn-yes">
+      <motion.div {...fade(5)} className="relative mt-4 grid grid-cols-2 gap-3">
+        <motion.button whileTap={{ scale: 0.96 }} disabled={!!busy || !level} onClick={() => act("fasted")} className="btn-primary">
           {busy === "fasted" ? "Saving…" : "Yes"}
         </motion.button>
-        <motion.button whileTap={{ scale: 0.96 }} disabled={!!busy} onClick={() => act("not_fasted")} className="btn-no">
+        <motion.button whileTap={{ scale: 0.96 }} disabled={!!busy} onClick={() => act("not_fasted")} className="btn-ghost">
           {busy === "not_fasted" ? "Saving…" : "No"}
         </motion.button>
       </motion.div>

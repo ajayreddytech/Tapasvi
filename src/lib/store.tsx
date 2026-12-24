@@ -26,7 +26,6 @@ import type { FastLog, Level, Location, Occurrence, UserData } from "./types";
 
 const LOOKAHEAD_DAYS = 400;
 const LEVEL_KEY = "tapasvi.level";
-const DEFAULT_LEVEL = "ekadashi-food";
 
 export interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -43,6 +42,7 @@ export interface Stats {
   total: number;
   points: number;
   streak: number;
+  festivalStreak: number;
 }
 
 export type AuthStatus = "loading" | "signed-out" | "signed-in";
@@ -53,9 +53,10 @@ interface StoreValue {
   location: Location;
   today: string;
   next: Occurrence | null;
+  occurrences: Occurrence[];
   logs: FastLog[];
   stats: Stats;
-  level: Level;
+  level: Level | null;
   levels: Level[];
   setLevelId: (id: string) => void;
   locating: boolean;
@@ -89,7 +90,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [logs, setLogs] = useState<FastLog[]>([]);
   const [geo, setGeo] = useState<Geo | null>(null);
   const [locating, setLocating] = useState(false);
-  const [levelId, setLevelIdState] = useState<string>(DEFAULT_LEVEL);
+  const [levelId, setLevelIdState] = useState<string | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -180,7 +181,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [location.lat, location.lon, location.tz, today],
   );
   const next = useMemo(() => occurrences.find((o) => o.date >= today) ?? null, [occurrences, today]);
-  const level = FAST_LEVELS.find((l: Level) => l.id === levelId) ?? FAST_LEVELS.find((l: Level) => l.id === DEFAULT_LEVEL)!;
+  const level = FAST_LEVELS.find((l: Level) => l.id === levelId) ?? null;
 
   const stats = useMemo<Stats>(() => {
     const fasted = logs.filter((l) => l.status === "fasted");
@@ -192,7 +193,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (l.status === "fasted") streak++;
       else break;
     }
-    return { total: fasted.length, points: fasted.reduce((s, l) => s + (l.points || 0), 0), streak };
+    const fest = logs
+      .filter((l) => l.typeId !== "ekadashi")
+      .sort((a, b) => (a.date < b.date ? 1 : -1));
+    let festivalStreak = 0;
+    for (const l of fest) {
+      if (l.status === "fasted") festivalStreak++;
+      else break;
+    }
+    return { total: fasted.length, points: fasted.reduce((s, l) => s + (l.points || 0), 0), streak, festivalStreak };
   }, [logs]);
 
   // ---------- Actions ----------
@@ -256,9 +265,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         name: next.name,
         date: next.date,
         status,
-        levelId: fasted ? level.id : null,
-        levelName: fasted ? level.name : null,
-        points: fasted ? level.points : 0,
+        levelId: fasted && level ? level.id : null,
+        levelName: fasted && level ? level.name : null,
+        points: fasted && level ? level.points : 0,
         loggedAt: new Date().toISOString(),
       };
       try {
@@ -270,7 +279,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setLogs((prev) => [...prev.filter((l) => l.docId !== docId), { docId, ...entry }]);
       showToast(
         fasted
-          ? `Logged: ${next.name} (${level.name}). +${level.points} Spiritual credits.`
+          ? `Logged: ${next.name} (${level?.name}). +${level?.points} Spiritual credits.`
           : "Logged as not fasted. Tomorrow is a new chance.",
       );
       return true;
@@ -291,6 +300,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     location,
     today,
     next,
+    occurrences,
     logs,
     stats,
     level,
