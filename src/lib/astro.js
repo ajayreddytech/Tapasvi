@@ -162,6 +162,96 @@ function sunriseForLocalDate(dateStr, loc) {
   return null;
 }
 
+// Offset of a time zone from UTC at instant ms, in milliseconds.
+function tzOffsetMs(ms, tz) {
+  const p = {};
+  for (const part of new Intl.DateTimeFormat('en-US', {
+    timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+  }).formatToParts(new Date(ms))) p[part.type] = part.value;
+  const asUTC = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
+  return asUTC - Math.floor(ms / 1000) * 1000;
+}
+
+// The instant at local hour hh (0-23) on calendar date dateStr in tz.
+function localTimeMs(dateStr, hh, tz) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const guess = Date.UTC(y, m - 1, d, hh);
+  const off1 = tzOffsetMs(guess, tz);
+  return guess - tzOffsetMs(guess - off1, tz);
+}
+
+// ISKCON (Gaudiya Vaishnava) observance rules.
+// Arunodaya, the pre-dawn moment that tests whether Ekadashi is pure (suddha),
+// is taken as 72 minutes before sunrise.
+const ARUNODAYA_MS = 72 * 60000;
+
+// Ekadashi is kept on a day when Ekadashi prevails at sunrise and is already present
+// at arunodaya (a "pure" Ekadashi). If Ekadashi is pure on two sunrises in a row, the
+// second day is kept. If no day is pure (Ekadashi begins after arunodaya, or it lies
+// wholly between two sunrises), the fast falls on the first day whose sunrise comes
+// after Ekadashi has ended: Unmilani Mahadwadashi, fasted on the Dwadashi day.
+function iskconEkadashiDay(iv, loc) {
+  const d0 = localDateStr(iv.start, loc.tz);
+  const last = addDaysStr(localDateStr(iv.end, loc.tz), 1);
+  const days = [];
+  for (let ds = d0; ds <= last; ds = addDaysStr(ds, 1)) {
+    const sr = sunriseForLocalDate(ds, loc);
+    days.push(sr == null
+      ? null
+      : {
+          date: ds,
+          sunrise: sr,
+          pure: tithiAt(sr) === iv.tithi && tithiAt(sr - ARUNODAYA_MS) === iv.tithi,
+        });
+  }
+  for (let k = 0; k < days.length; k++) {
+    const a = days[k];
+    if (!a || !a.pure) continue;
+    const b = days[k + 1];
+    if (b && b.pure) continue; // run of pure days: keep the last one
+    return { date: a.date, sunrise: a.sunrise };
+  }
+  const after = days.find((d) => d && d.sunrise >= iv.end);
+  if (after) return { date: after.date, sunrise: after.sunrise };
+  return { date: d0, sunrise: sunriseForLocalDate(d0, loc) };
+}
+
+// Parana (breaking the fast) for Ekadashi and Mahadwadashi: after sunrise on the day
+// after the fast, and not during Hari-vasara (the first quarter of the Dwadashi
+// tithi). It must fall within that Dwadashi; if Dwadashi ends first, there is no end time.
+const HARI_VASARA_FRACTION = 0.25;
+function ekadashiParana(observed, t, intervals, loc) {
+  const pSr = sunriseForLocalDate(addDaysStr(observed.date, 1), loc);
+  const dw = intervals.find((x) => x.tithi === t + 1 && x.end > observed.sunrise);
+  if (!dw) return { from: pSr, by: null };
+  const hariVasaraEnd = dw.start + (dw.end - dw.start) * HARI_VASARA_FRACTION;
+  const from = Math.max(pSr, hariVasaraEnd);
+  return { from, by: dw.end > from ? dw.end : null };
+}
+
+// Festival observance day: the day whose anchor time falls inside the tithi.
+// Anchor = def.anchor (local hour: 0 = midnight, 12 = noon) or, if unset, sunrise.
+function observeFestival(iv, def, loc) {
+  if (def.anchor === undefined) {
+    const d0 = localDateStr(iv.start, loc.tz);
+    const d1 = localDateStr(iv.end, loc.tz);
+    for (let ds = d0; ds <= d1; ds = addDaysStr(ds, 1)) {
+      const sr = sunriseForLocalDate(ds, loc);
+      if (sr != null && sr >= iv.start && sr <= iv.end) return { date: ds, sunrise: sr };
+    }
+    return { date: d0, sunrise: sunriseForLocalDate(d0, loc) };
+  }
+  const d0 = addDaysStr(localDateStr(iv.start, loc.tz), -1);
+  const d1 = localDateStr(iv.end, loc.tz);
+  for (let ds = d0; ds <= d1; ds = addDaysStr(ds, 1)) {
+    const at = localTimeMs(ds, def.anchor, loc.tz);
+    if (at >= iv.start && at < iv.end) return { date: ds, sunrise: sunriseForLocalDate(ds, loc) };
+  }
+  // No anchor instant inside this tithi (possible for short tithis): use sunrise.
+  return observeFestival(iv, { ...def, anchor: undefined }, loc);
+}
+
 // Hindu month names, index = Amanta month that ends with the new moon in that sign.
 // Mesha->Chaitra ... Meena->Phalguna.
 export const MONTHS = [
@@ -183,28 +273,34 @@ const EK_KRISHNA = [
 // paksha: 'S' = Shukla (waxing), 'K' = Krishna (waning). month: Purnimanta month index.
 export const FAST_DEFS = [
   { id: 'ekadashi', name: 'Ekadashi', category: 'Ekadashi', tithis: [11, 26] },
-  { id: 'shivaratri', name: 'Maha Shivaratri', category: 'Festival', tithis: [29], month: 11, paksha: 'K' },
-  { id: 'holi', name: 'Holi', category: 'Festival', tithis: [15], month: 11, paksha: 'S' },
-  { id: 'ram-navami', name: 'Ram Navami', category: 'Festival', tithis: [9], month: 0, paksha: 'S' },
-  { id: 'hanuman-jayanti', name: 'Hanuman Jayanti', category: 'Festival', tithis: [15], month: 0, paksha: 'S' },
-  { id: 'navaratri-chaitra', name: 'Chaitra Navaratri begins', category: 'Festival', tithis: [1], month: 0, paksha: 'S' },
-  { id: 'raksha-bandhan', name: 'Raksha Bandhan', category: 'Festival', tithis: [15], month: 4, paksha: 'S' },
-  { id: 'janmashtami', name: 'Krishna Janmashtami', category: 'Festival', tithis: [23], month: 5, paksha: 'K' },
-  { id: 'ganesh-chaturthi', name: 'Ganesh Chaturthi', category: 'Festival', tithis: [4], month: 5, paksha: 'S' },
-  { id: 'navaratri-sharad', name: 'Sharad Navaratri begins', category: 'Festival', tithis: [1], month: 6, paksha: 'S' },
-  { id: 'dussehra', name: 'Dussehra', category: 'Festival', tithis: [10], month: 6, paksha: 'S' },
-  { id: 'karva-chauth', name: 'Karva Chauth', category: 'Festival', tithis: [19], month: 7, paksha: 'K' },
-  { id: 'diwali', name: 'Diwali', category: 'Festival', tithis: [30], month: 7, paksha: 'K' },
+  { id: 'ram-navami', name: 'Ram Navami', category: 'Festival', tithis: [9], month: 0, paksha: 'S', anchor: 12 },
+  { id: 'janmashtami', name: 'Krishna Janmashtami', category: 'Festival', tithis: [23], month: 5, paksha: 'K', anchor: 0 },
+  // ISKCON fasting days (from ISKCON calendars): fast till dusk, till noon, and till Dwadashi parana.
+  { id: 'narasimha', name: 'Narasimha Chaturdashi', category: 'Festival', tithis: [14], month: 1, paksha: 'S' },
+  { id: 'radhashtami', name: 'Radhashtami', category: 'Festival', tithis: [8], month: 5, paksha: 'S' },
+  { id: 'advaita', name: 'Advaita Acharya Appearance', category: 'Festival', tithis: [7], month: 10, paksha: 'S' },
+  { id: 'nityananda', name: 'Nityananda Trayodashi', category: 'Festival', tithis: [13], month: 10, paksha: 'S' },
+  { id: 'varaha-dwadashi', name: 'Varaha Dwadashi', category: 'Festival', tithis: [12], month: 10, paksha: 'S' },
+  { id: 'vamana-dwadashi', name: 'Vamana Dwadashi', category: 'Festival', tithis: [12], month: 5, paksha: 'S' },
+  { id: 'gaura-purnima', name: 'Gaura Purnima', category: 'Festival', tithis: [15], month: 11, paksha: 'S' },
+  { id: 'balarama', name: 'Balarama Jayanti', category: 'Festival', tithis: [15], month: 4, paksha: 'S' },
+  { id: 'govardhan-puja', name: 'Govardhan Puja', category: 'Festival', tithis: [1], month: 7, paksha: 'S' },
 ];
+
+export const FAST_LEVELS_TITLE = 'Upavāsa Stara';
 
 // Fasting levels, from strictest to lightest. Points feed the progress score.
 export const FAST_LEVELS = [
-  { id: 'nirjala', name: 'Nirjala', points: 5, desc: 'No food and no water. The strictest level.' },
-  { id: 'jala', name: 'Jala', points: 4, desc: 'Water only (no food).' },
-  { id: 'phalahar', name: 'Phalahar', points: 3, desc: 'Fruits, milk, nuts and water. No grains or beans.' },
-  { id: 'ekbhukta', name: 'Ekbhukta', points: 3, desc: 'One simple meal, with no grains or beans.' },
-  { id: 'anna-tyag', name: 'Anna-tyag', points: 2, desc: 'No grains or beans, other foods allowed.' },
-  { id: 'sankalp', name: 'Sankalp (light)', points: 1, desc: 'Mindful fast: no onion, garlic, meat, alcohol.' },
+  { id: 'nirjala', name: 'Nirjala', points: 9, desc: 'No food and no water. The strictest level.' },
+  { id: 'jala', name: 'Jala', points: 8, desc: 'Water only, no food.' },
+  { id: 'herbal-tea', name: 'Kashaya', points: 7, desc: 'Herbal teas with lemon and honey.' },
+  { id: 'liquids-juices', name: 'Rasa', points: 6, desc: 'Liquids and juices.' },
+  { id: 'dairy', name: 'Ksheera', points: 5, desc: 'Milk, yogurt, lassi, buttermilk and other dairy.' },
+  { id: 'fruits', name: 'Phalahar', points: 4, desc: 'Fruits as the main food.' },
+  { id: 'nakta', name: 'Nakta', points: 3, desc: 'One vrat meal, eaten at dinner after sunset.' },
+  { id: 'ekbhukta', name: 'Ekbhukta', points: 3, desc: 'One vrat meal, eaten at any time of day.' },
+  { id: 'ekadashi-food', name: 'Vratahar', points: 2, desc: 'Vrat food, with no limit on the number of meals.' },
+  { id: 'no-fast', name: 'Anupavasa', points: 0, desc: 'No fast observed today.' },
 ];
 
 /**
@@ -244,24 +340,6 @@ export function getOccurrences(loc, startDate, days) {
     const baseMonth = adhik ? (amanta + 1) % 12 : amanta;
     const displayMonth = paksha === 'S' ? baseMonth : (baseMonth + 1) % 12; // Purnimanta naming
 
-    // Observed day = first sunrise falling inside the tithi; else the day it starts.
-    let observed = null;
-    const d0 = localDateStr(iv.start, loc.tz);
-    const d1 = localDateStr(iv.end, loc.tz);
-    for (let ds = d0; ds <= d1; ds = addDaysStr(ds, 1)) {
-      const sr = sunriseForLocalDate(ds, loc);
-      if (sr != null && sr >= iv.start && sr <= iv.end) {
-        observed = { date: ds, sunrise: sr };
-        break;
-      }
-      if (ds === d1) break;
-    }
-    if (!observed) {
-      const sr = sunriseForLocalDate(d0, loc);
-      observed = { date: d0, sunrise: sr };
-    }
-    if (observed.date < startDate || observed.date > lastDate) continue;
-
     for (const def of FAST_DEFS) {
       if (!def.tithis.includes(t)) continue;
       if (def.paksha && def.paksha !== paksha) continue;
@@ -269,12 +347,17 @@ export function getOccurrences(loc, startDate, days) {
       // Named festivals are observed in the nija (regular) month, not the adhik one.
       if (adhik && def.id !== 'ekadashi') continue;
 
+      const observed = def.id === 'ekadashi'
+        ? iskconEkadashiDay(iv, loc)
+        : observeFestival(iv, def, loc);
+      if (observed.date < startDate || observed.date > lastDate) continue;
+
       let name = def.name;
       let loreKey = def.id;
       if (def.id === 'ekadashi') {
         if (adhik) {
-          // Adhik-month Ekadashis have no standard proper name; label them clearly.
-          name = `Adhik ${MONTHS[baseMonth]} ${paksha === 'S' ? 'Shukla' : 'Krishna'} Ekadashi`;
+          // Purushottama (adhik) month: Shukla = Padmini, Krishna = Parama Ekadashi.
+          name = paksha === 'S' ? 'Padmini Ekadashi' : 'Parama Ekadashi';
           loreKey = 'adhik';
         } else {
           const base = paksha === 'S' ? EK_SHUKLA[displayMonth] : EK_KRISHNA[displayMonth];
@@ -283,9 +366,9 @@ export function getOccurrences(loc, startDate, days) {
         }
       }
 
-      const nextIv = intervals[i + 1];
-      const paranaDate = addDaysStr(observed.date, 1);
-      const paranaSunrise = sunriseForLocalDate(paranaDate, loc);
+      const parana = def.id === 'ekadashi'
+        ? ekadashiParana(observed, t, intervals, loc)
+        : { from: sunriseForLocalDate(addDaysStr(observed.date, 1), loc), by: null };
       out.push({
         id: `${def.id}-${observed.date}`,
         typeId: def.id,
@@ -298,8 +381,8 @@ export function getOccurrences(loc, startDate, days) {
         tithiStart: iv.start,
         tithiEnd: iv.end,
         fastFrom: observed.sunrise,
-        paranaFrom: paranaSunrise,
-        paranaBy: def.id === 'ekadashi' && nextIv ? nextIv.end : null, // end of Dwadashi
+        paranaFrom: parana.from,
+        paranaBy: parana.by, // end of Dwadashi, when it is still running after parana starts
         isEkadashi: def.id === 'ekadashi',
         loreKey,
       });

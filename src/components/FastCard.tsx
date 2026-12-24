@@ -3,16 +3,25 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { useStore } from "@/lib/store";
-import { formatDay } from "@/lib/astro";
-import { LORE } from "@/lib/lore";
+import { FAST_LEVELS_TITLE, formatDay } from "@/lib/astro";
+import { LORE, SIGNIFICANCE } from "@/lib/lore";
+import { LEVEL_IAST, fastDisplayName } from "@/lib/sanskrit";
 import type { Lore } from "@/lib/types";
 
 const lore = LORE as unknown as Record<string, Lore>;
+const significance = SIGNIFICANCE as Record<string, string>;
 
-const clock = (ms: number | null | undefined, tz: string) =>
+const clock = (ms: number | null | undefined, tz: string, withDay = false) =>
   ms == null || Number.isNaN(ms)
     ? "—"
-    : new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }).format(new Date(ms));
+    : new Intl.DateTimeFormat("en-US", {
+        timeZone: tz,
+        hour: "numeric",
+        minute: "2-digit",
+        ...(withDay ? { month: "short", day: "numeric" } : {}),
+      }).format(new Date(ms));
+
+const dayOf = (ms: number, tz: string) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date(ms));
 
 function countdownText(fastFrom: number, date: string, today: string, now: number) {
   const ms = fastFrom - now;
@@ -73,7 +82,7 @@ export default function FastCard() {
       </div>
 
       <motion.h2 {...fade(0)} className="relative mt-4 font-display text-3xl font-semibold leading-tight text-gradient sm:text-4xl">
-        {next.name}
+        {fastDisplayName(next.typeId, next.name, next.isEkadashi)}
       </motion.h2>
       <motion.p {...fade(1)} className="relative mt-2 text-sm text-muted">
         {formatDay(next.date)}
@@ -91,7 +100,7 @@ export default function FastCard() {
             <b>
               After {clock(next.paranaFrom, location.tz)}
               <br />
-              before {clock(next.paranaBy, location.tz)}
+              before {clock(next.paranaBy, location.tz, !!next.paranaBy && !!next.paranaFrom && dayOf(next.paranaBy, location.tz) !== dayOf(next.paranaFrom, location.tz))}
             </b>
           </div>
         )}
@@ -107,8 +116,15 @@ export default function FastCard() {
         </motion.div>
       )}
 
+      {!isEk && significance[next.typeId] && (
+        <motion.div {...fade(3)} className="relative mt-4 rounded-2xl border border-gold/30 bg-gold/[0.06] p-4">
+          <p className="mb-1 text-xs font-medium uppercase tracking-[0.18em] text-gold">Mahimā</p>
+          <p className="text-[15px] leading-relaxed text-ink/90">{significance[next.typeId]}</p>
+        </motion.div>
+      )}
+
       <motion.div {...fade(4)} className="relative mt-7">
-        <p className="mb-2 text-xs font-medium uppercase tracking-[0.18em] text-muted">Level of fasting</p>
+        <p className="mb-2 text-xs font-medium uppercase tracking-[0.18em] text-muted">{FAST_LEVELS_TITLE}</p>
         <div role="radiogroup" aria-label="Level of fasting" className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
           {levels.map((l) => {
             const on = l.id === level.id;
@@ -129,7 +145,9 @@ export default function FastCard() {
                     transition={{ type: "spring", stiffness: 420, damping: 34 }}
                   />
                 )}
-                <span className="relative">{l.name}</span>
+                <span className="relative">
+                  {LEVEL_IAST[l.id] ?? l.name}
+                </span>
               </button>
             );
           })}
@@ -143,17 +161,17 @@ export default function FastCard() {
             transition={{ duration: 0.2 }}
             className="mt-3 min-h-[2.5rem] text-sm text-muted"
           >
-            {level.desc} <span className="text-gold">+{level.points} pts</span>
+            {level.desc} <span className="text-gold">+{level.points} Spiritual credits</span>
           </motion.p>
         </AnimatePresence>
       </motion.div>
 
       <motion.div {...fade(5)} className="relative mt-4 grid gap-3 sm:grid-cols-2">
-        <motion.button whileTap={{ scale: 0.96 }} disabled={!!busy} onClick={() => act("fasted")} className="btn-primary">
-          {busy === "fasted" ? "Saving…" : "I fasted"}
+        <motion.button whileTap={{ scale: 0.96 }} disabled={!!busy} onClick={() => act("fasted")} className="btn-yes">
+          {busy === "fasted" ? "Saving…" : "Yes"}
         </motion.button>
-        <motion.button whileTap={{ scale: 0.96 }} disabled={!!busy} onClick={() => act("not_fasted")} className="btn-ghost">
-          {busy === "not_fasted" ? "Saving…" : "I did not fast"}
+        <motion.button whileTap={{ scale: 0.96 }} disabled={!!busy} onClick={() => act("not_fasted")} className="btn-no">
+          {busy === "not_fasted" ? "Saving…" : "No"}
         </motion.button>
       </motion.div>
 
@@ -167,7 +185,7 @@ export default function FastCard() {
             className={`relative mt-4 text-center text-sm ${logged.status === "fasted" ? "text-ok" : "text-muted"}`}
           >
             {logged.status === "fasted"
-              ? `✓ You fasted · ${logged.levelName} · +${logged.points} pts`
+              ? `✓ You fasted · ${logged.levelName} · +${logged.points} Spiritual credits`
               : "Recorded as not fasted this time"}
           </motion.p>
         )}

@@ -45,8 +45,7 @@ function Shell() {
           <div className="space-y-5">
             <FastCard />
             <p className="px-2 text-center text-xs leading-relaxed text-muted">
-              Timings for {location.name} · {location.tz}. Traditions differ (Smarta, ISKCON), so confirm your
-              exact observance with your temple or a local panchang.
+              Timings for {location.name} · {location.tz}.
             </p>
           </div>
         )}

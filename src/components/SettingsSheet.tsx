@@ -1,20 +1,26 @@
 "use client";
 
 import { AnimatePresence, motion, type PanInfo } from "framer-motion";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useStore } from "@/lib/store";
 import { CITIES } from "@/lib/cities";
 import { deviceTz } from "@/lib/location";
+import { addDays, formatDay, getOccurrences, todayInTz } from "@/lib/astro";
+import type { FastLog, Location } from "@/lib/types";
+import { fastDisplayName } from "@/lib/sanskrit";
 
 type Mode = "auto" | "city" | "custom";
 
-const isStandaloneApp = () =>
-  typeof window !== "undefined" &&
-  (window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);
-
 export default function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { user, location, userData, stats, locating, useAutoLocation, saveCity, saveCustom, signOutNow, installEvent, installApp, showToast } =
+  const { user, location, userData, stats, logs, locating, useAutoLocation, saveCity, saveCustom, signOutNow, showToast } =
     useStore();
+
+  const [listOpen, setListOpen] = useState<ListKind | null>(null);
+  // Drag-to-close only on touch screens, so a mouse or trackpad can scroll the panel.
+  const [touch, setTouch] = useState(false);
+  useEffect(() => {
+    setTouch(window.matchMedia("(pointer: coarse)").matches);
+  }, []);
 
   const mode: Mode =
     userData.locationId === "custom" ? "custom" : CITIES.some((c) => c.id === userData.locationId) ? "city" : "auto";
@@ -81,7 +87,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
             role="dialog"
             aria-modal="true"
             aria-label="Settings"
-            drag="y"
+            drag={touch ? "y" : false}
             dragConstraints={{ top: 0, bottom: 0 }}
             dragElastic={{ top: 0, bottom: 0.6 }}
             onDragEnd={onDragEnd}
@@ -89,7 +95,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
             transition={{ type: "spring", stiffness: 300, damping: 34 }}
-            className="sheet fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[92dvh] max-w-xl flex-col overflow-hidden rounded-t-[28px] border border-line bg-night-2 shadow-glow sm:inset-y-10 sm:bottom-auto sm:max-h-none sm:rounded-[28px]"
+            className="sheet fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[92dvh] max-w-xl flex-col overflow-hidden rounded-t-[28px] border border-line bg-night-2 shadow-glow sm:top-10 sm:bottom-10 sm:max-h-none sm:rounded-[28px]"
           >
             <div className="mx-auto mt-2.5 h-1.5 w-12 shrink-0 rounded-full bg-white/20" />
             <div className="flex items-center justify-between px-6 pb-2 pt-3">
@@ -101,7 +107,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
               </button>
             </div>
 
-            <div className="no-scrollbar flex-1 space-y-5 overflow-y-auto overscroll-contain px-6 pb-8 pt-2">
+            <div className="no-scrollbar min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-6 pb-8 pt-2">
               {/* Account */}
               <section className="panel flex items-center gap-4">
                 <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-gold to-ember text-lg font-semibold text-night">
@@ -122,7 +128,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
               <section className="panel space-y-4">
                 <div>
                   <h3 className="panel-title">Location</h3>
-                  <p className="mt-1 text-xs text-muted">Ekadashi and festival timings are calculated for this place.</p>
+                  <p className="mt-1 text-xs text-muted">Ekādaśī and festival timings are calculated for this place.</p>
                 </div>
                 <div className="rounded-2xl bg-white/[0.04] p-4">
                   <p className="font-semibold text-ink">{locating ? "Finding your location…" : location.name}</p>
@@ -201,26 +207,24 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
               <section className="panel">
                 <h3 className="panel-title">Your progress</h3>
                 <div className="mt-4 grid grid-cols-3 gap-3">
-                  <Stat value={stats.streak} label="Ekadashi streak" />
-                  <Stat value={stats.points} label="Merit points" />
+                  <Stat value={stats.streak} label="Ekādaśī streak" />
+                  <Stat value={stats.points} label="Spiritual credits" />
                   <Stat value={stats.total} label="Fasts kept" />
                 </div>
               </section>
 
-              {/* App */}
               <section className="panel space-y-3">
-                <h3 className="panel-title">App</h3>
-                {isStandaloneApp() ? (
-                  <p className="text-sm text-muted">Tapasvi is installed on this device.</p>
-                ) : installEvent ? (
-                  <button onClick={installApp} className="btn-primary w-full">
-                    Install Tapasvi app
-                  </button>
-                ) : /iPhone|iPad|iPod/i.test(navigator.userAgent) ? (
-                  <p className="text-sm text-muted">On iPhone: tap Share, then “Add to Home Screen”.</p>
-                ) : (
-                  <p className="text-sm text-muted">Open your browser menu and choose “Install app”.</p>
-                )}
+                <h3 className="panel-title">Data</h3>
+                <p className="text-sm text-muted">Your Ekādaśīs and festivals, and whether you fasted.</p>
+                <button onClick={() => setListOpen("upcoming")} className="btn-ghost w-full">
+                  Past Fasts
+                </button>
+                <button onClick={() => setListOpen("past-ek")} className="btn-ghost w-full">
+                  Past Ekādaśīs
+                </button>
+                <button onClick={() => setListOpen("past-fest")} className="btn-ghost w-full">
+                  Past Festivals
+                </button>
               </section>
 
               <button onClick={signOutNow} className="btn-danger w-full">
@@ -228,9 +232,92 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
               </button>
             </div>
           </motion.aside>
+          {listOpen && <ListModal kind={listOpen} location={location} logs={logs} onClose={() => setListOpen(null)} />}
         </>
       )}
     </AnimatePresence>
+  );
+}
+
+type ListKind = "upcoming" | "past-ek" | "past-fest";
+
+const LIST_TITLES: Record<ListKind, { title: string; empty: string }> = {
+  upcoming: { title: "Past Fasts", empty: "No Ekādaśīs or festivals in the next 400 days." },
+  "past-ek": { title: "Past Ekādaśīs", empty: "No past Ekādaśīs in the last 400 days." },
+  "past-fest": { title: "Past Festivals", empty: "No past festivals in the last 400 days." },
+};
+
+// Ekādaśīs and festivals for this location, with whether each was logged.
+// "upcoming" = from today onward, chronological. "past-*" = before today, newest first.
+function ListModal({ kind, location, logs, onClose }: { kind: ListKind; location: Location; logs: FastLog[]; onClose: () => void }) {
+  const { title, empty } = LIST_TITLES[kind];
+  const items = useMemo(() => {
+    const today = todayInTz(location.tz);
+    const all = getOccurrences(location, addDays(today, -400), 800);
+    if (kind === "upcoming") return all.filter((o) => o.date >= today);
+    const past = all.filter((o) => o.date < today);
+    return (kind === "past-ek" ? past.filter((o) => o.isEkadashi) : past.filter((o) => !o.isEkadashi)).reverse();
+  }, [kind, location]);
+  const logFor = (id: string) => logs.find((l) => l.fastId === id);
+  const fasted = logs.filter((l) => l.status === "fasted").length;
+  const points = logs.reduce((s, l) => s + (l.points || 0), 0);
+  return (
+    <>
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        onClick={onClose}
+        className="fixed inset-0 z-[60] bg-black/70 backdrop-blur-sm"
+      />
+      <motion.div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        initial={{ opacity: 0, scale: 0.96 }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={{ opacity: 0, scale: 0.96 }}
+        className="fixed inset-x-4 top-1/2 z-[70] mx-auto flex max-h-[80dvh] max-w-lg -translate-y-1/2 flex-col overflow-hidden rounded-[28px] border border-line bg-night-2 shadow-glow"
+      >
+        <div className="flex items-center justify-between px-6 pb-2 pt-5">
+          <div>
+            <h2 className="font-display text-xl font-semibold text-gradient">{title}</h2>
+            <p className="text-xs text-muted">
+              {kind === "upcoming"
+                ? `${fasted} kept · ${points} Spiritual credits · ${items.length} ahead`
+                : `${location.name} · ${items.length} in the last 400 days`}
+            </p>
+          </div>
+          <button onClick={onClose} className="icon-btn" aria-label={`Close ${title}`}>
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
+        <div className="no-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto px-6 pb-6 pt-2">
+          {items.length === 0 && <p className="py-8 text-center text-sm text-muted">{empty}</p>}
+          {items.map((o) => {
+            const log = logFor(o.id);
+            return (
+              <div key={o.id} className="rounded-2xl border border-line bg-white/[0.03] p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <p className="font-semibold text-ink">{fastDisplayName(o.typeId, o.name, o.isEkadashi)}</p>
+                  <span className={`shrink-0 text-xs font-medium ${log?.status === "fasted" ? "text-gold" : "text-muted"}`}>
+                    {log ? (log.status === "fasted" ? "Yes" : "No") : "Not logged"}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-muted">{formatDay(o.date)}</p>
+                {log?.status === "fasted" && (
+                  <p className="mt-2 text-sm text-muted">
+                    {log.levelName} · <span className="text-gold">+{log.points} Spiritual credits</span>
+                  </p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </motion.div>
+    </>
   );
 }
 

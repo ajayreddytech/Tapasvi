@@ -153,4 +153,65 @@ export const LORE = {
     story: "Lord Rama's return to Ayodhya, welcomed with lamps, and the worship of Goddess Lakshmi.",
     phala: "Brings light, prosperity and harmony to the home.",
   },
+  'gaura-purnima': {
+    story: "The appearance of Lord Chaitanya Mahaprabhu, who spread the chanting of the holy names.",
+    phala: "Brings the mercy of Lord Gauranga and devotion to the holy name.",
+  },
+  balarama: {
+    story: "The appearance of Lord Balarama, Krishna's elder brother and bearer of the plough.",
+    phala: "Brings strength, devotion and the blessings of Lord Balarama.",
+  },
+  'govardhan-puja': {
+    story: "Krishna lifted Govardhan Hill to protect the cowherds of Vrindavan from Indra's storm.",
+    phala: "Brings protection, humility and the blessings of Govardhan.",
+  },
+  advaita: {
+    story: "Sri Advaita Acharya, an incarnation of Vishnu, called Lord Chaitanya down to earth through his devotion.",
+    phala: "Brings devotion and the grace of Lord Chaitanya.",
+  },
+  nityananda: {
+    story: "Appearance of Sri Nityananda Prabhu, the close companion of Lord Chaitanya who spread the holy name.",
+    phala: "Brings the mercy of Nityananda and the spread of devotion.",
+  },
+  "varaha-dwadashi": {
+    story: "Lord Vishnu appeared as the boar Varaha to rescue the Earth from the depths of the ocean.",
+    phala: "Brings protection and Lord Varaha's blessings.",
+  },
+  narasimha: {
+    story: "Lord Vishnu appeared as Narasimha, half-man and half-lion, to save devotee Prahlad from the demon Hiranyakashipu.",
+    phala: "Brings protection from enemies and fear, and Lord Narasimha's grace.",
+  },
+  radhashtami: {
+    story: "The appearance day of Srimati Radharani, Krishna's eternal consort and the supreme devotee of Krishna.",
+    phala: "Brings the mercy of Radha and Krishna and deeper devotion.",
+  },
+  'vamana-dwadashi': {
+    story: "Lord Vishnu appeared as the dwarf Vamana and humbly asked King Bali for three steps of land.",
+    phala: "Brings humility, the removal of pride and Vishnu's protection.",
+  },
+};
+
+// Short significance box for each festival (shown on festival cards only).
+export const SIGNIFICANCE = {
+  shivaratri: "Honours Lord Shiva, kept with a night-long vigil and prayers.",
+  holi: "Celebrates devotion's victory over evil, as Prahlad's faith saved him from Holika. Marked with colours and a bonfire on the eve.",
+  'ram-navami': "Celebrates Lord Rama's birth. ISKCON devotees fast until sunset.",
+  'hanuman-jayanti': "Celebrates Lord Hanuman's birth, honoured for devotion, strength and service to Rama.",
+  'navaratri-chaitra': "Nine nights of worship of Goddess Durga at the start of the spring season.",
+  'raksha-bandhan': "Sisters tie a rakhi on their brothers' wrists for protection, and brothers vow to protect them.",
+  janmashtami: "Celebrates Lord Krishna's birth at midnight. ISKCON devotees fast until midnight and break the fast after the midnight arati.",
+  'ganesh-chaturthi': "Celebrates the birth of Lord Ganesha, honoured at the start of new ventures.",
+  'navaratri-sharad': "Nine nights of worship of Goddess Durga, celebrating her victory over the buffalo demon Mahishasura.",
+  dussehra: "Celebrates Lord Rama's victory over Ravana and the triumph of dharma.",
+  'karva-chauth': "Married women fast from sunrise to moonrise for their husband's long life.",
+  diwali: "The festival of lights, celebrating Rama's return to Ayodhya and the blessings of Goddess Lakshmi.",
+  narasimha: "Celebrates Lord Narasimha's appearance to protect Prahlad. ISKCON devotees fast until dusk.",
+  radhashtami: "Celebrates the appearance of Srimati Radharani, Krishna's eternal consort. ISKCON devotees fast until noon.",
+  'gaura-purnima': "Celebrates the appearance of Lord Chaitanya Mahaprabhu on the full moon of Phalguna.",
+  balarama: "Celebrates the appearance of Lord Balarama, Krishna's elder brother.",
+  'govardhan-puja': "Celebrates Krishna lifting Govardhan Hill to protect the people of Vrindavan.",
+  advaita: "Honours Sri Advaita Acharya, who called Lord Chaitanya down to earth through devotion.",
+  nityananda: "Honours Sri Nityananda Prabhu, the close companion of Lord Chaitanya who spread the holy name.",
+  "varaha-dwadashi": "Celebrates Lord Varaha, the boar incarnation who rescued the Earth from the ocean.",
+  'vamana-dwadashi': "Celebrates Lord Vamana, Vishnu's dwarf incarnation who humbled King Bali. Confirm the fast with your ISKCON calendar.",
 };

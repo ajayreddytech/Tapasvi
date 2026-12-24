@@ -53,6 +53,36 @@
   .btn-danger {
     @apply inline-flex items-center justify-center rounded-full border border-danger/40 bg-danger/10 px-6 py-3.5 font-semibold text-danger;
   }
+  .btn-yes {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 22px;
+    padding: 1.1rem 1.5rem;
+    font-weight: 700;
+    color: #fff;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+    background: linear-gradient(135deg, #4ef0b0 0%, #14b87a 55%, #0a8a5e 100%);
+    box-shadow: 0 14px 34px -10px rgba(40, 220, 150, 0.75), 0 0 28px -6px rgba(40, 220, 150, 0.45);
+    transition: transform 0.15s ease, filter 0.15s ease;
+  }
+  .btn-yes:hover { filter: brightness(1.08); }
+  .btn-yes:disabled { opacity: 0.6; }
+  .btn-no {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 22px;
+    padding: 1.1rem 1.5rem;
+    font-weight: 700;
+    color: #fff;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+    background: linear-gradient(135deg, #f98a96 0%, #d43a50 55%, #9a1028 100%);
+    box-shadow: 0 14px 34px -10px rgba(230, 40, 70, 0.75), 0 0 28px -6px rgba(230, 40, 70, 0.45);
+    transition: transform 0.15s ease, filter 0.15s ease;
+  }
+  .btn-no:hover { filter: brightness(1.08); }
+  .btn-no:disabled { opacity: 0.6; }
   .btn-chip {
     @apply rounded-full bg-gold px-3.5 py-1.5 text-sm font-semibold text-night;
   }

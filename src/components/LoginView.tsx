@@ -16,7 +16,7 @@ export default function LoginView() {
       <Moon size={96} float />
       <h2 className="mt-8 font-display text-3xl font-semibold text-gradient">Begin your practice</h2>
       <p className="mt-3 max-w-sm text-sm leading-relaxed text-muted">
-        Sign in to see your next Ekadashi or festival for where you are, with exact timings, and to keep a
+        Sign in to see your next Ekādaśī or festival for where you are, with exact timings, and to keep a
         quiet record of your vrats.
       </p>
       <motion.button whileTap={{ scale: 0.97 }} onClick={signIn} className="btn-primary mt-8 w-full max-w-xs">

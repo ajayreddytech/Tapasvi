@@ -25,7 +25,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className="dark">
-      <body className="min-h-dvh bg-night font-sans text-ink antialiased">{children}</body>
+      <body suppressHydrationWarning className="min-h-dvh bg-night font-sans text-ink antialiased">{children}</body>
     </html>
   );
 }

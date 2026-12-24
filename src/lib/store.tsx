@@ -26,7 +26,7 @@ import type { FastLog, Level, Location, Occurrence, UserData } from "./types";
 
 const LOOKAHEAD_DAYS = 400;
 const LEVEL_KEY = "tapasvi.level";
-const DEFAULT_LEVEL = "phalahar";
+const DEFAULT_LEVEL = "ekadashi-food";
 
 export interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -180,7 +180,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [location.lat, location.lon, location.tz, today],
   );
   const next = useMemo(() => occurrences.find((o) => o.date >= today) ?? null, [occurrences, today]);
-  const level = FAST_LEVELS.find((l: Level) => l.id === levelId) ?? FAST_LEVELS[2];
+  const level = FAST_LEVELS.find((l: Level) => l.id === levelId) ?? FAST_LEVELS.find((l: Level) => l.id === DEFAULT_LEVEL)!;
 
   const stats = useMemo<Stats>(() => {
     const fasted = logs.filter((l) => l.status === "fasted");
@@ -270,7 +270,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setLogs((prev) => [...prev.filter((l) => l.docId !== docId), { docId, ...entry }]);
       showToast(
         fasted
-          ? `Logged: ${next.name} (${level.name}). +${level.points} merit points.`
+          ? `Logged: ${next.name} (${level.name}). +${level.points} Spiritual credits.`
           : "Logged as not fasted. Tomorrow is a new chance.",
       );
       return true;

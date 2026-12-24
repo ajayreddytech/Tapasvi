@@ -27,12 +27,21 @@ Plus all 24 Ekadashis, with the names given by Purnimanta (North Indian / ISKCON
 
 ## How the dates are calculated
 
-The Moon and Sun positions are computed in the browser (`src/lib/astro.js`). The app works out the
-tithi (lunar day) at each sunrise for your location. The day you observe a fast is the first sunrise
-that falls inside the tithi. Timings are accurate to a few minutes.
+The Moon and Sun positions are computed in the browser (`src/lib/astro.js`). All fasts follow ISKCON
+(Gaudiya Vaishnava) observance, worked out for your location:
 
-Rules differ between traditions (Smarta, ISKCON / Vaishnava), and in edge cases a fast can fall a day
-apart. Confirm your exact observance with your temple or a local panchang.
+- **Ekadashi:** kept on a day when Ekadashi prevails at sunrise and is already present at arunodaya
+  (72 minutes before sunrise). If that holds on two sunrises in a row, the second day is kept. If
+  Ekadashi is not pure, or ends before a sunrise, the fast falls on the Dwadashi day (Mahadwadashi).
+- **Fast start:** sunrise on the observed day.
+- **Parana:** after sunrise on the next day and after Hari-vasara (the first quarter of Dwadashi).
+  It must be within Dwadashi; the end time is the end of Dwadashi.
+- **Festivals:** Maha Shivaratri and Krishna Janmashtami follow the tithi at midnight, Ram Navami the
+  tithi at noon, and the rest the tithi at sunrise. Parana for festivals is the next day after sunrise.
+
+Sunrise and tithi boundaries are accurate to a few minutes. ISKCON's Gaurabda (GCAL) calendar is the
+reference, so confirm exact dates with your temple's calendar. Festival rules are not yet verified
+against a source, and the Vyanjuli and Paksha-vardhini Mahadwadashi cases are not applied.
 
 ## Tech
 
